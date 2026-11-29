@@ -8,12 +8,13 @@ Nel disegno approvato, tutti i profili condividono media, sezioni e autori; solt
 
 ## Stato attuale
 
-Il prototipo contiene una schermata iniziale di selezione profilo che legge i profili dal database locale e consente di selezionarne o crearne uno. Nel framework generico sono presenti il modello di dominio e il livello applicativo con repository in memoria: il servizio gestisce profili e preferenze, autori, media, creazione di sezioni con nomi univoci normalizzati, associazioni media-sezione e query di catalogo. I test di dominio e servizio sono 15 e risultano superati. Questo livello applicativo non è ancora collegato alla schermata Swing o al database SQLite del prototipo.
+Il prototipo contiene una schermata iniziale di selezione profilo che legge i profili dal database locale e consente di selezionarne o crearne uno. Nel framework generico sono presenti il modello di dominio, i servizi e adapter repository intercambiabili. Oltre agli adapter in memoria, gli adapter Hibernate salvano profili, preferenze, autori, media, sezioni e relazioni nel database SQLite. I 20 test di dominio, servizio e persistenza risultano superati. Il framework non è ancora collegato alla schermata Swing: questa continua a leggere e creare profili attraverso il repository JDBC preesistente.
 
 ## Cosa installare
 
 - **JDK 27, non solo JRE.** Il progetto usa Java 27 (`pom.xml`); serve quindi un JDK 27 per compilare ed eseguire. È possibile scaricare Eclipse Temurin dalla [pagina ufficiale delle release](https://adoptium.net/temurin/releases/). `javac` deve essere disponibile nel terminale. Java 27 è la versione stabile più recente disponibile al momento della scelta, ma non è una release LTS: riceve aggiornamenti fino a marzo 2027, quindi in seguito andrà rivalutato l'aggiornamento a una versione successiva.
 - **Apache Maven 3.9.0 o successivo.** Il comando di avvio usa Exec Maven Plugin 3.7.0, che richiede Maven 3.9.0 e JDK 8 o successivo. Installazione e archivio sono disponibili nella [guida ufficiale Maven](https://maven.apache.org/install.html).
+- **Dipendenze Java gestite da Maven.** Oltre al driver SQLite, il progetto dichiara Hibernate ORM 7.4.17.Final e il modulo `hibernate-community-dialects`. Non devi installarli manualmente: Maven li scarica al primo build. Hibernate 7.4 supporta Java 27; il dialetto SQLite è un modulo community con supporto best-effort e viene verificato dai test d'integrazione del progetto.
 - **Connessione Internet al primo avvio della build.** Maven deve scaricare il driver SQLite e i plugin dichiarati nel progetto; dopo il download, questi componenti restano nella cache locale di Maven.
 
 Non serve installare SQLite separatamente: il driver JDBC dichiarato nel `pom.xml` crea e usa il file database locale.
@@ -48,7 +49,7 @@ I test automatici usano JUnit 5 e Maven Surefire; non richiedono l'installazione
 mvn clean test
 ```
 
-Maven scarica le dipendenze di test al primo utilizzo. `clean` elimina gli artefatti generati in `target` e forza la ricompilazione; è utile anche se VS Code ha lasciato lì classi obsolete. I 15 test correnti verificano il modello e i servizi generici: campi obbligatori, preferenze per profilo, condivisione del catalogo, cancellazione del profilo senza cancellare contenuti condivisi, associazioni media-sezione, sezioni vuote, nomi di sezione duplicati dopo normalizzazione e riferimenti non validi. Sono stati superati.
+Maven scarica le dipendenze di test al primo utilizzo. `clean` elimina gli artefatti generati in `target` e forza la ricompilazione; è utile anche se VS Code ha lasciato lì classi obsolete. I 20 test correnti verificano il modello, i servizi e la persistenza: campi obbligatori, preferenze per profilo, condivisione del catalogo, cancellazione del profilo senza cancellare contenuti condivisi, associazioni media-sezione, sezioni vuote, nomi di sezione duplicati dopo normalizzazione, chiavi esterne e rilettura di dati e relazioni dopo la riapertura del database. Sono stati superati.
 
 La console mantiene il riepilogo standard di Maven/Surefire, senza stampe aggiuntive per ogni asserzione. I metodi di test hanno nomi descrittivi in italiano e descrizioni JUnit leggibili negli ambienti compatibili. I risultati dettagliati sono consultabili nei file generati in `target/surefire-reports/`; la relazione LaTeX collega ciascun caso alla regola di dominio verificata.
 

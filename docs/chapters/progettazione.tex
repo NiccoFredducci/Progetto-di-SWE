@@ -32,3 +32,33 @@ Le associazioni sono aggiornate sul lato scelto dal modello: il profilo conserva
 I costruttori verificano la presenza degli identificatori obbligatori e dei dati testuali richiesti: il nome per profilo, autore e sezione; titolo, percorso file e autore per media. Le descrizioni, le fotografie, la copertina e le sezioni di un media possono essere assenti. Gli insiemi di associazioni sono copiati all'ingresso e restituiti come collezioni non modificabili.
 
 Il modello rappresenta riferimenti, non possiede il catalogo condiviso e non controlla che gli identificatori associati corrispondano a entità esistenti. Il servizio garantisce invece l'unicità dei nomi delle sezioni applicando una chiave di confronto normalizzata: Unicode NFC, confronto senza distinzione tra maiuscole e minuscole, spazi Unicode iniziali/finali ignorati e spazi interni consecutivi ridotti a uno. Gli accenti non vengono rimossi.
+
+\section{Schema relazionale}
+La persistenza traduce gli identificatori UUID in testo e mantiene i percorsi dei file come stringhe. Le associazioni molti-a-molti sono rappresentate con tabelle di collegamento dotate di chiave primaria composta e chiavi esterne:
+
+\begin{center}
+\small
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{|p{3.2cm}|p{5.4cm}|p{6.2cm}|}
+\hline
+\textbf{Tabella} & \textbf{Attributi principali} & \textbf{Vincoli e associazioni} \\
+\hline
+\texttt{catalog\_profiles} & id, name, photo\_path & id chiave primaria; name obbligatorio \\
+\hline
+\texttt{catalog\_authors} & id, name, photo\_path, description & id chiave primaria; name obbligatorio \\
+\hline
+\texttt{catalog\_sections} & id, name, normalized\_name & id chiave primaria; normalized\_name univoco \\
+\hline
+\texttt{catalog\_media} & id, file\_path, title, description, cover\_path, author\_id & author\_id chiave esterna obbligatoria \\
+\hline
+\shortstack[l]{\texttt{profile\_}\\\texttt{preferred\_}\\\texttt{media}} & profile\_id, media\_id & chiave primaria composta; entrambe chiavi esterne \\
+\hline
+\shortstack[l]{\texttt{profile\_}\\\texttt{preferred\_}\\\texttt{authors}} & profile\_id, author\_id & chiave primaria composta; entrambe chiavi esterne \\
+\hline
+\texttt{media\_sections} & media\_id, section\_id & chiave primaria composta; entrambe chiavi esterne \\
+\hline
+\end{tabular}
+\end{center}
+
+Questa struttura mantiene preferenze e appartenenze come relazioni interrogabili, senza serializzare insiemi in campi testuali. Le chiavi esterne SQLite sono attivate dalla connessione. Hibernate genera e aggiorna lo schema a partire dalle entità di persistenza.

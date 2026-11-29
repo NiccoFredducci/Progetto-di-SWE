@@ -20,7 +20,7 @@ Aggiornare questo piano insieme a `FEATURES.md` ogni volta che cambia lo stato d
 | 1. Modello concettuale e relazioni | Distinguere framework generico e istanza per film; fissare le associazioni, le cardinalità e i vincoli approvati; isolare le domande da sottoporre all'autore prima di vincolare lo schema. | **Finito** |
 | 2. Nucleo del framework | Modellare i concetti generici e le regole indipendenti dalla persistenza e dalla UI; verificare le invarianti con test di dominio. | **Finito** |
 | 3. Servizi e associazioni | Implementare i casi d'uso e le relazioni tra profili, media, sezioni e autori; provarli con repository sostitutivi in memoria. | **Finito** |
-| 4. Persistenza relazionale con ORM | Scegliere l'ORM con l'autore, mappare i concetti nel database locale e verificare salvataggio, lettura, vincoli e relazioni con prove d'integrazione. | **Non iniziato** |
+| 4. Persistenza relazionale con ORM | Mappare i concetti nel database locale e verificare salvataggio, lettura, vincoli e relazioni con prove d'integrazione. | **Finito** |
 | 5. Profili e interfaccia essenziale | Allineare selezione, creazione, modifica e cancellazione confermata dei profili ai servizi del framework; aggiungere la scelta della foto e verificarne i flussi. | **Iniziato** |
 | 6. Consultazione e ricerca del catalogo | Presentare preferiti e sezioni, applicare gli ordinamenti richiesti e integrare la ricerca dopo averne concordato i campi e il comportamento. | **Non iniziato** |
 | 7. Inserimento e gestione di media, sezioni e autori | Aggiungere i form per film (media), generi (sezioni) e autori; applicare i limiti della creazione rapida e verificare le associazioni. | **Non iniziato** |
@@ -70,7 +70,7 @@ Sono stati introdotti `CatalogProfile`, `CatalogMedia`, `CatalogSection` e `Cata
 
 Gli otto test unitari del dominio sono stati eseguiti e superati. Coprono campi obbligatori e facoltativi, media senza sezioni, più sezioni per media, preferenze indipendenti e insiemi non modificabili. La fase è Finita per il perimetro del modello generico e delle sue invarianti locali.
 
-Confine di questo incremento: il modello descrive i riferimenti alle entità, ma non verifica che gli ID associati esistano. Tale coerenza referenziale e l'unicità dei nomi delle sezioni appartengono ai servizi e alla persistenza delle fasi successive. Il modello non genera copertine/avatar e non impone l'esistenza fisica dei percorsi, in modo da non confondere riferimenti a file, segnaposto e regole dell'istanza film.
+Confine di questo incremento: il modello descrive i riferimenti alle entità, ma non verifica che gli ID associati esistano. Tale coerenza referenziale e l'unicità dei nomi delle sezioni appartengono ai servizi e alla persistenza. Il modello non genera copertine/avatar e non impone l'esistenza fisica dei percorsi, in modo da non confondere riferimenti a file, segnaposto e regole dell'istanza film.
 
 ### Fase 3 — Servizi e associazioni
 
@@ -78,11 +78,15 @@ Sono stati introdotti `CatalogService`, interfacce repository e adattatori in me
 
 Il servizio crea sezioni e impedisce nomi duplicati normalizzando le forme Unicode canoniche, ignorando maiuscole/minuscole, spazi Unicode ai margini e sequenze multiple di spazi interni; non rimuove gli accenti. L'adattatore in memoria applica lo stesso criterio di confronto.
 
-Sette test applicativi, insieme agli otto test di dominio, sono stati eseguiti con `mvn -o clean test`: 15 test superati, senza errori o fallimenti. Le prove usano repository in memoria. La fase 3 è Finita per i servizi applicativi e le associazioni concordate; la persistenza e l'integrazione con UI appartengono alle fasi successive.
+Sette test applicativi, insieme agli otto test di dominio, sono stati eseguiti con `mvn -o clean test`: 15 test superati, senza errori o fallimenti. Le prove usano repository in memoria. La fase 3 è Finita per i servizi applicativi e le associazioni concordate; la persistenza è trattata nella fase 4.
 
-### Fase 4 — Persistenza
+### Fase 4 — Persistenza relazionale con ORM
 
-Solo dopo la scelta dell'ORM e delle regole di integrità, implementare lo schema e le mappature. Verificare con dati temporanei la rilettura delle relazioni molti-a-molti, l'isolamento delle preferenze, i media senza sezioni, i film multi-genere e la cancellazione del profilo senza rimozione del catalogo. Non trattare i test in memoria come prova della correttezza del database.
+È stato scelto Hibernate ORM 7.4.17.Final con SQLite e il driver Xerial già presente. Hibernate 7.4 è la serie stabile corrente e dichiara supporto Java 27; il dialetto SQLite è invece distribuito nel modulo community e ha supporto best-effort, perciò è coperto da prove d'integrazione del progetto. Il framework resta indipendente da Hibernate: le quattro interfacce repository costituiscono le porte e gli adapter Hibernate traducono entità e associazioni.
+
+Lo schema generato da Hibernate comprende profili, media, sezioni e autori; tabelle di collegamento per profilo-media preferiti, profilo-autori preferiti e media-sezioni; una chiave esterna obbligatoria da media ad autore; identificatori UUID memorizzati come testo e percorsi file conservati come stringhe. `normalized_name` è univoco e calcolato con la regola approvata. L'integrità delle chiavi esterne SQLite è abilitata nella connessione. Ogni operazione di scrittura del repository usa una transazione.
+
+Cinque test d'integrazione su database temporanei verificano rilettura dopo chiusura/riapertura, relazioni e preferenze, query per autore/sezione, cancellazione del profilo senza perdita del catalogo, unicità applicata dal database e rifiuto di una chiave esterna non valida. Con `mvn -o clean test` sono passati tutti i 20 test (8 dominio, 7 applicativi, 5 persistenza). La fase 4 è Finita per il framework e il suo adapter SQLite; il prototipo grafico preesistente continua a usare il proprio repository JDBC e non è ancora collegato ai servizi del framework.
 
 ### Fase 5 — Profili e interfaccia essenziale
 

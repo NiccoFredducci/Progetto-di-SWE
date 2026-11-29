@@ -1,7 +1,7 @@
 \chapter{Verifica}
 
 \section{Test del modello e dei servizi}
-Il modello e i servizi sono verificati con quindici test JUnit 5: otto casi sul dominio e sette casi applicativi. I metodi hanno nomi descrittivi in italiano; le annotazioni \texttt{@DisplayName} forniscono una descrizione estesa negli ambienti compatibili. La prima tabella collega i test del dominio alle regole verificate:
+Il modello, i servizi e la persistenza sono verificati con venti test JUnit 5: otto casi sul dominio, sette casi applicativi e cinque test d'integrazione SQLite. I metodi hanno nomi descrittivi in italiano; le annotazioni \texttt{@DisplayName} forniscono una descrizione estesa negli ambienti compatibili. La prima tabella collega i test del dominio alle regole verificate:
 
 \begin{center}
 \small
@@ -58,3 +58,28 @@ Nomi di sezione equivalenti & Il servizio rifiuta una seconda sezione che differ
 \end{center}
 
 La suite completa è stata eseguita con \texttt{mvn -o clean test}: quindici test superati, nessun errore o fallimento. L'output console conserva il riepilogo standard di Maven/Surefire; i casi sono nominati nel codice e collegati ai vincoli in queste tabelle.
+
+\section{Test d'integrazione della persistenza}
+I cinque test d'integrazione usano file SQLite temporanei e gli adapter Hibernate insieme a \texttt{CatalogService}. Verificano i seguenti comportamenti:
+
+\begin{center}
+\small
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{|p{5.2cm}|p{9.4cm}|}
+\hline
+\textbf{Caso di test} & \textbf{Regola verificata} \\
+\hline
+Lettura dopo chiusura e riapertura & Profili, media, file, preferenze, autore e sezioni sono ricostruiti dal database con le associazioni attese. \\
+\hline
+Unicità dopo riapertura & Il servizio rifiuta il nome sezione equivalente anche quando il valore già presente proviene dal database. \\
+\hline
+Vincolo univoco relazionale & Il database impedisce due chiavi normalizzate uguali anche se si salva direttamente attraverso il repository. \\
+\hline
+Chiave esterna autore-media & SQLite rifiuta un media che riferisce un autore inesistente e la scrittura non viene completata. \\
+\hline
+Cancellazione del profilo & Dopo la riapertura restano media, autore, sezione e preferenze degli altri profili; il profilo cancellato non ricompare. \\
+\hline
+\end{tabular}
+\end{center}
+
+La suite completa è stata eseguita con \texttt{mvn -o clean test}: venti test superati, nessun errore o fallimento. I test d'integrazione coprono le relazioni e i vincoli del database temporaneo; non verificano ancora l'uso di questi adapter dalla schermata Swing.
