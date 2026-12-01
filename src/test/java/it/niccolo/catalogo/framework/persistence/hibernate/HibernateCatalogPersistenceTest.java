@@ -12,6 +12,10 @@ import it.niccolo.catalogo.framework.domain.CatalogProfile;
 import it.niccolo.catalogo.framework.domain.CatalogSection;
 import it.niccolo.catalogo.framework.persistence.CatalogPersistenceException;
 import java.nio.file.Path;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.ResultSet;
+import java.sql.Statement;
 import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
@@ -21,6 +25,86 @@ import org.junit.jupiter.api.io.TempDir;
 class HibernateCatalogPersistenceTest {
     @TempDir
     Path temporaryDirectory;
+
+    @Test
+    @DisplayName("I profili già presenti vengono importati una sola volta senza alterare la tabella originale")
+    void importaProfiliLegacyInModoIdempotente() throws Exception {
+        Path file = temporaryDirectory.resolve("profili-preesistenti.db");
+        try (Connection connection = DriverManager.getConnection("jdbc:sqlite:" + file);
+             Statement statement = connection.createStatement()) {
+            statement.executeUpdate("CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT NOT NULL)");
+            statement.executeUpdate("INSERT INTO users(id, name) VALUES (1, 'Ada'), (2, 'Linus')");
+        }
+
+        try (HibernateCatalogDatabase database = new HibernateCatalogDatabase(file)) {
+            HibernateCatalogProfileRepository profiles = new HibernateCatalogProfileRepository(database);
+            LegacyProfileImporter.importIfPresent(file, profiles);
+            LegacyProfileImporter.importIfPresent(file, profiles);
+            assertEquals(java.util.List.of("Ada", "Linus"),
+                    profiles.findAll().stream().map(CatalogProfile::name).toList());
+        }
+
+        try (Connection connection = DriverManager.getConnection("jdbc:sqlite:" + file);
+             Statement statement = connection.createStatement();
+             java.sql.ResultSet result = statement.executeQuery("SELECT COUNT(*) FROM users")) {
+            assertTrue(result.next());
+            assertEquals(2, result.getInt(1));
+        }
+    }
+
+    @Test
+    @DisplayName("L'aggiornamento della cardinalità autore conserva media e associazioni esistenti")
+    void migrazioneAutoreFacoltativoPreservaIContenuti() throws Exception {
+        Path file = temporaryDirectory.resolve("autore-facoltativo.db");
+        String authorId = UUID.randomUUID().toString();
+        String sectionId = UUID.randomUUID().toString();
+        String mediaId = UUID.randomUUID().toString();
+        try (Connection connection = DriverManager.getConnection("jdbc:sqlite:" + file);
+             Statement statement = connection.createStatement()) {
+            statement.execute("PRAGMA foreign_keys=ON");
+            statement.executeUpdate("CREATE TABLE catalog_authors (id varchar(36) primary key, "
+                    + "name varchar(255) not null)");
+            statement.executeUpdate("CREATE TABLE catalog_sections (id varchar(36) primary key, "
+                    + "name varchar(255) not null, normalized_name varchar(255) not null unique)");
+            statement.executeUpdate("CREATE TABLE catalog_media (id varchar(36) not null primary key, "
+                    + "cover_path varchar(4000), description varchar(4000), "
+                    + "file_path varchar(4000) not null, title varchar(255) not null, "
+                    + "author_id varchar(36) not null references catalog_authors(id))");
+            statement.executeUpdate("CREATE TABLE media_sections (media_id varchar(36) not null, "
+                    + "section_id varchar(36) not null, primary key (media_id, section_id), "
+                    + "foreign key (media_id) references catalog_media(id), "
+                    + "foreign key (section_id) references catalog_sections(id))");
+            statement.executeUpdate("INSERT INTO catalog_authors(id, name) VALUES ('" + authorId + "', 'Autore')");
+            statement.executeUpdate("INSERT INTO catalog_sections(id, name, normalized_name) VALUES ('"
+                    + sectionId + "', 'Dramma', 'dramma')");
+            statement.executeUpdate("INSERT INTO catalog_media(id, file_path, title, author_id) VALUES ('"
+                    + mediaId + "', 'film.mp4', 'Film esistente', '" + authorId + "')");
+            statement.executeUpdate("INSERT INTO media_sections(media_id, section_id) VALUES ('"
+                    + mediaId + "', '" + sectionId + "')");
+        }
+
+        OptionalMediaAuthorMigration.migrateIfNeeded(file);
+        try (Connection connection = DriverManager.getConnection("jdbc:sqlite:" + file);
+             Statement statement = connection.createStatement();
+             ResultSet columns = statement.executeQuery("PRAGMA table_info(catalog_media)")) {
+            boolean foundNullableAuthor = false;
+            while (columns.next()) {
+                if ("author_id".equals(columns.getString("name"))) {
+                    foundNullableAuthor = columns.getInt("notnull") == 0;
+                }
+            }
+            assertTrue(foundNullableAuthor);
+        }
+
+        try (HibernateCatalogDatabase database = new HibernateCatalogDatabase(file)) {
+            CatalogService service = service(database);
+            assertEquals("Film esistente", service.media().getFirst().title());
+            assertEquals(Set.of(UUID.fromString(sectionId)), service.media().getFirst().sectionIds());
+            CatalogMedia withoutAuthor = service.addMedia(CatalogMedia.create(Path.of("nuovo.mp4"), "Senza autore"));
+            assertTrue(withoutAuthor.authorId().isEmpty());
+            assertEquals(2, service.media().size());
+        }
+    }
 
     @Test
     @DisplayName("Il catalogo e le relazioni sopravvivono alla chiusura del database")
@@ -36,7 +120,7 @@ class HibernateCatalogPersistenceTest {
 
         try (HibernateCatalogDatabase database = new HibernateCatalogDatabase(file)) {
             CatalogService service = service(database);
-            CatalogProfile first = service.createProfile("Profilo A");
+            CatalogProfile first = service.createProfile("Profilo A", Path.of("avatar.png"), "#AB12EF");
             CatalogProfile second = service.createProfile("Profilo B");
             CatalogAuthor author = service.addAuthor(new CatalogAuthor(UUID.randomUUID(), "Autore",
                     Path.of("artisti/autore.png"), "Descrizione"));
@@ -46,10 +130,12 @@ class HibernateCatalogPersistenceTest {
                     Path.of("video/film.mp4"), "Film", "Trama", Path.of("poster/film.png"),
                     author.id(), Set.of(section.id(), secondSection.id())));
             CatalogMedia unsectioned = service.addMedia(
-                    CatalogMedia.create(Path.of("video/altro.mp4"), "Altro", author.id()));
+                    CatalogMedia.create(Path.of("video/altro.mp4"), "Altro"));
             service.preferMedia(first.id(), media.id());
             service.preferAuthor(first.id(), author.id());
             service.preferMedia(second.id(), media.id());
+            service.updateProfile(first.id(), "Profilo A aggiornato",
+                    Path.of("avatar.png"), "#AB12EF");
 
             firstProfileId = first.id();
             secondProfileId = second.id();
@@ -70,9 +156,12 @@ class HibernateCatalogPersistenceTest {
                     .filter(item -> item.id().equals(mediaId)).findFirst().orElseThrow();
 
             assertEquals(Set.of(mediaId), first.preferredMediaIds());
+            assertEquals("Profilo A aggiornato", first.name());
+            assertEquals(Path.of("avatar.png"), first.photoPath());
+            assertEquals("#AB12EF", first.avatarColorHex());
             assertEquals(Set.of(authorId), first.preferredAuthorIds());
             assertEquals(Set.of(mediaId), second.preferredMediaIds());
-            assertEquals(authorId, media.authorId());
+            assertEquals(java.util.Optional.of(authorId), media.authorId());
             assertEquals(Set.of(sectionId, secondSectionId), media.sectionIds());
             assertEquals(Path.of("video/film.mp4"), media.filePath());
             assertEquals(Path.of("poster/film.png"), media.coverPath());
@@ -82,7 +171,8 @@ class HibernateCatalogPersistenceTest {
             CatalogMedia unsectioned = service.media().stream()
                     .filter(item -> item.id().equals(unsectionedMediaId)).findFirst().orElseThrow();
             assertTrue(unsectioned.sectionIds().isEmpty());
-            assertEquals(2, service.mediaByAuthor(authorId).size());
+            assertTrue(unsectioned.authorId().isEmpty());
+            assertEquals(1, service.mediaByAuthor(authorId).size());
         }
     }
 

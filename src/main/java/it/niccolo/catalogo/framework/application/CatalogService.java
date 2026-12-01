@@ -10,6 +10,7 @@ import it.niccolo.catalogo.framework.domain.CatalogProfile;
 import it.niccolo.catalogo.framework.domain.CatalogSection;
 import java.util.List;
 import java.util.Objects;
+import java.nio.file.Path;
 import java.util.UUID;
 
 /** Application use cases for shared catalog entries and per-profile preferences. */
@@ -35,6 +36,19 @@ public final class CatalogService {
         return profile;
     }
 
+    public CatalogProfile createProfile(String name, Path photoPath, String avatarColorHex) {
+        CatalogProfile profile = CatalogProfile.create(name, photoPath, avatarColorHex);
+        profiles.save(profile);
+        return profile;
+    }
+
+    public CatalogProfile updateProfile(UUID profileId, String name, Path photoPath, String avatarColorHex) {
+        CatalogProfile current = requireProfile(profileId);
+        CatalogProfile updated = current.withDetails(name, photoPath, avatarColorHex);
+        profiles.save(updated);
+        return updated;
+    }
+
     public void deleteProfile(UUID profileId) {
         requireProfile(profileId);
         profiles.deleteById(profileId);
@@ -55,10 +69,10 @@ public final class CatalogService {
         return section;
     }
 
-    /** Adds a media entry only when all referenced shared entries already exist. */
+    /** Adds a media entry only when all optional references that are present exist. */
     public CatalogMedia addMedia(CatalogMedia catalogMedia) {
         Objects.requireNonNull(catalogMedia, "catalogMedia must not be null");
-        requireAuthor(catalogMedia.authorId());
+        catalogMedia.authorId().ifPresent(this::requireAuthor);
         catalogMedia.sectionIds().forEach(this::requireSection);
         media.save(catalogMedia);
         return catalogMedia;

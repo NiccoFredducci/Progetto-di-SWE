@@ -1,9 +1,7 @@
 \chapter{Progettazione}
 
 \section{Modello di dominio}
-Il modello del framework è collocato nel package di dominio generico \texttt{framework.domain} ed è composto da \texttt{CatalogProfile}, \texttt{CatalogMedia}, \texttt{CatalogSection} e \texttt{CatalogAuthor}. Il prefisso \texttt{Catalog} identifica i concetti generici, distinti dalla terminologia dell'istanza per film.
-
-Le entità sono identificate da UUID. Le associazioni sono rappresentate mediante gli identificatori delle entità correlate: il profilo conserva insiemi separati di media e autori preferiti; il media conserva l'identificatore dell'autore richiesto e un insieme, eventualmente vuoto, di sezioni. Il modello non mantiene collezioni inverse duplicate.
+Il modello del framework è collocato nel package generico \texttt{framework.domain} ed è composto da \texttt{CatalogProfile}, \texttt{CatalogMedia}, \texttt{CatalogSection} e \texttt{CatalogAuthor}. Il prefisso \texttt{Catalog} identifica concetti riutilizzabili, distinti dall'istanza per film. Le entità sono identificate da UUID e le associazioni sono mantenute come identificatori, senza collezioni inverse duplicate.
 
 \begin{center}
 \small
@@ -12,53 +10,56 @@ Le entità sono identificate da UUID. Le associazioni sono rappresentate mediant
 \hline
 \textbf{Associazione} & \textbf{Molteplicità} & \textbf{Rappresentazione nel modello} \\
 \hline
-Profilo--media preferiti & molti-a-molti & Insieme di ID media nel profilo \\
+Profilo--media preferiti & molti-a-molti & Insieme personale di ID media nel profilo \\
 \hline
-Profilo--autori preferiti & molti-a-molti & Insieme di ID autori nel profilo \\
+Profilo--autori preferiti & molti-a-molti & Insieme personale di ID autori nel profilo \\
 \hline
-Media--sezione & molti-a-molti, facoltativa & Insieme di zero o più ID sezione nel media; una sezione può non essere associata \\
+Media--sezione & molti-a-molti, facoltativa & Insieme di zero o più ID sezione nel media; una sezione può essere vuota \\
 \hline
-Media--autore & media: uno; autore: zero o più & Un ID autore obbligatorio nel media \\
+Media--autore & media: zero o uno; autore: zero o più & Identificatore autore facoltativo nel media \\
 \hline
 \end{tabular}
 \end{center}
 
 \section{Servizi applicativi e repository}
-\texttt{CatalogService} coordina i casi d'uso del framework senza accedere direttamente a collezioni concrete o al database. Le dipendenze verso i profili, i media, le sezioni e gli autori sono espresse tramite interfacce repository; gli adattatori in memoria implementano queste interfacce per le prove applicative.
-
-Le associazioni sono aggiornate sul lato scelto dal modello: il profilo conserva le proprie preferenze e il media conserva le sezioni associate. Le query dei media per autore o sezione ricavano la relazione dai media catalogati. La cancellazione del profilo opera solo sul repository dei profili; i repository condivisi di media, autori e sezioni non vengono modificati.
+\texttt{CatalogService} coordina i casi d'uso senza accedere direttamente al database o a collezioni concrete. Le dipendenze dai profili, media, sezioni e autori sono espresse tramite interfacce repository; adattatori in memoria supportano le verifiche applicative e adattatori Hibernate realizzano la persistenza. Il servizio valida i riferimenti presenti e applica l'unicità delle sezioni. La cancellazione del profilo opera sul profilo e sulle sue preferenze, lasciando invariato il catalogo condiviso.
 
 \section{Vincoli rappresentati}
-I costruttori verificano la presenza degli identificatori obbligatori e dei dati testuali richiesti: il nome per profilo, autore e sezione; titolo, percorso file e autore per media. Le descrizioni, le fotografie, la copertina e le sezioni di un media possono essere assenti. Gli insiemi di associazioni sono copiati all'ingresso e restituiti come collezioni non modificabili.
+I dati propri obbligatori sono: nome per profilo, autore e sezione; file e titolo per media. L'associazione all'autore è facoltativa. Descrizioni, fotografie e sezioni possono mancare. Le collezioni sono copiate e rese non modificabili dall'esterno. Il modello applica le invarianti locali; il servizio verifica le relazioni tra entità.
 
-Il modello rappresenta riferimenti, non possiede il catalogo condiviso e non controlla che gli identificatori associati corrispondano a entità esistenti. Il servizio garantisce invece l'unicità dei nomi delle sezioni applicando una chiave di confronto normalizzata: Unicode NFC, confronto senza distinzione tra maiuscole e minuscole, spazi Unicode iniziali/finali ignorati e spazi interni consecutivi ridotti a uno. Gli accenti non vengono rimossi.
+Il servizio garantisce l'unicità dei nomi delle sezioni con una chiave normalizzata: Unicode NFC, confronto senza distinzione tra maiuscole/minuscole, spazi Unicode iniziali/finali ignorati e sequenze interne ridotte a uno. Gli accenti restano significativi.
 
 \section{Schema relazionale}
-La persistenza traduce gli identificatori UUID in testo e mantiene i percorsi dei file come stringhe. Le associazioni molti-a-molti sono rappresentate con tabelle di collegamento dotate di chiave primaria composta e chiavi esterne:
+La persistenza traduce gli identificatori UUID e i percorsi dei file in valori testuali. Le relazioni molti-a-molti usano tabelle di collegamento con chiavi esterne. L'autore del media è rappresentato da una chiave esterna nullable; il database controlla comunque che l'autore esista quando il riferimento è presente.
 
 \begin{center}
 \small
 \setlength{\tabcolsep}{3pt}
 \renewcommand{\arraystretch}{1.15}
-\begin{tabular}{|p{3.2cm}|p{5.4cm}|p{6.2cm}|}
+\begin{tabular}{|p{2.7cm}|p{4.7cm}|p{5.2cm}|}
 \hline
 \textbf{Tabella} & \textbf{Attributi principali} & \textbf{Vincoli e associazioni} \\
 \hline
-\texttt{catalog\_profiles} & id, name, photo\_path & id chiave primaria; name obbligatorio \\
+\shortstack[l]{\texttt{catalog\_}\\\texttt{profiles}} & id, name, photo\_path, avatar\_color & id chiave primaria; name obbligatorio \\
 \hline
-\texttt{catalog\_authors} & id, name, photo\_path, description & id chiave primaria; name obbligatorio \\
+\shortstack[l]{\texttt{catalog\_}\\\texttt{authors}} & id, name, photo\_path, description & id chiave primaria; name obbligatorio \\
 \hline
-\texttt{catalog\_sections} & id, name, normalized\_name & id chiave primaria; normalized\_name univoco \\
+\shortstack[l]{\texttt{catalog\_}\\\texttt{sections}} & id, name, normalized\_name & id chiave primaria; normalized\_name univoco \\
 \hline
-\texttt{catalog\_media} & id, file\_path, title, description, cover\_path, author\_id & author\_id chiave esterna obbligatoria \\
+\shortstack[l]{\texttt{catalog\_}\\\texttt{media}} & id, file\_path, title, description, cover\_path, author\_id & author\_id facoltativa e chiave esterna \\
 \hline
 \shortstack[l]{\texttt{profile\_}\\\texttt{preferred\_}\\\texttt{media}} & profile\_id, media\_id & chiave primaria composta; entrambe chiavi esterne \\
 \hline
 \shortstack[l]{\texttt{profile\_}\\\texttt{preferred\_}\\\texttt{authors}} & profile\_id, author\_id & chiave primaria composta; entrambe chiavi esterne \\
 \hline
-\texttt{media\_sections} & media\_id, section\_id & chiave primaria composta; entrambe chiavi esterne \\
+\shortstack[l]{\texttt{media\_}\\\texttt{sections}} & media\_id, section\_id & chiave primaria composta; entrambe chiavi esterne \\
 \hline
 \end{tabular}
 \end{center}
 
-Questa struttura mantiene preferenze e appartenenze come relazioni interrogabili, senza serializzare insiemi in campi testuali. Le chiavi esterne SQLite sono attivate dalla connessione. Hibernate genera e aggiorna lo schema a partire dalle entità di persistenza.
+Le chiavi esterne SQLite sono attivate dalla connessione. Hibernate genera e aggiorna lo schema a partire dalle entità di persistenza, separate dalle classi di dominio.
+
+\section{Interfaccia di supporto}
+La schermata di selezione presenta i profili come avatar circolari in una fila centrata e una scheda con il simbolo «+» per la creazione. Creazione e modifica condividono una pagina con campo nome, scelta della foto o del colore segnaposto e azione di salvataggio; l'uscita dal form modificato richiede conferma. Il menu del profilo nella shell consente di modificare le impostazioni o uscire. Il menu delle azioni apre le schede dimostrative per film e autori; «Aggiungi genere» apre un overlay dedicato che permette di creare una sezione vuota e persistente. Il comando in basso a destra apre la griglia autori. I form film e autore mostrano i campi previsti ma non persistono ancora i dati.
+
+Il tema usa colori pieni: Space Indigo \texttt{\#2B2D42}, Dusk Blue \texttt{\#325D76} e Honeydew \texttt{\#F0FFF0}. Il font Lato è usato quando disponibile, con fallback sans-serif. Le schede dei profili, le schede autore e la locandina verticale hanno dimensioni nominali nel rapporto 3:4; gli avatar di profili e autori ritagliano l'immagine in forma circolare e hanno un contorno nero. Il simbolo per creare un profilo non è rappresentato come avatar circolare. I raggi configurabili per schede, pulsanti/barra di ricerca e dettagli media, insieme ai margini e padding comuni, sono centralizzati in \texttt{UiMetrics}. Pulsanti, barra di ricerca e campi per il nome del profilo e del genere hanno forma a pillola; la lente è contenuta nella barra. Il raggio ampio viene limitato alle dimensioni dei controlli. Il form informativo e l'area immagine delle pagine film e autore sono allineati in alto. L'overlay per il genere colloca il comando indietro in alto a sinistra e il salvataggio in basso a destra. Le icone sono disegnate con primitive Swing anziché essere caratteri del font, così non dipendono dalla copertura Unicode del font installato.

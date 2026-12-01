@@ -57,7 +57,8 @@ public final class HibernateCatalogMediaRepository implements CatalogMediaReposi
             entity.title = media.title();
             entity.description = media.description();
             entity.coverPath = media.coverPath() == null ? null : media.coverPath().toString();
-            entity.author = session.getReference(AuthorEntity.class, media.authorId().toString());
+            entity.author = media.authorId()
+                    .map(id -> session.getReference(AuthorEntity.class, id.toString())).orElse(null);
             entity.sections = media.sectionIds().stream()
                     .map(id -> session.getReference(SectionEntity.class, id.toString()))
                     .collect(Collectors.toSet());
@@ -71,6 +72,6 @@ public final class HibernateCatalogMediaRepository implements CatalogMediaReposi
                 .map(section -> UUID.fromString(section.id)).collect(Collectors.toSet());
         return new CatalogMedia(UUID.fromString(entity.id), Path.of(entity.filePath), entity.title,
                 entity.description, entity.coverPath == null ? null : Path.of(entity.coverPath),
-                UUID.fromString(entity.author.id), sectionIds);
+                entity.author == null ? null : UUID.fromString(entity.author.id), sectionIds);
     }
 }

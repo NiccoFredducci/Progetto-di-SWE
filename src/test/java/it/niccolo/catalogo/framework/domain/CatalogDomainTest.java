@@ -53,16 +53,19 @@ class CatalogDomainTest {
     }
 
     @Test
-    @DisplayName("Il media richiede file, titolo e un autore e può non avere sezioni")
-    void mediaRichiedeFileTitoloAutoreEAmmetteZeroSezioni() {
+    @DisplayName("Il media richiede file e titolo ma ammette autore e sezioni assenti")
+    void mediaRichiedeFileTitoloMaAmmetteAutoreESezioniAssenti() {
         UUID authorId = UUID.randomUUID();
         CatalogMedia media = CatalogMedia.create(Path.of("somewhere", "item.bin"), "Elemento", authorId);
 
         assertEquals(Path.of("somewhere", "item.bin"), media.filePath());
         assertEquals("Elemento", media.title());
-        assertEquals(authorId, media.authorId());
+        assertEquals(java.util.Optional.of(authorId), media.authorId());
         assertNull(media.coverPath());
         assertTrue(media.sectionIds().isEmpty());
+
+        CatalogMedia withoutAuthor = CatalogMedia.create(Path.of("another.bin"), "Senza autore");
+        assertTrue(withoutAuthor.authorId().isEmpty());
     }
 
     @Test
@@ -72,8 +75,6 @@ class CatalogDomainTest {
         assertThrows(NullPointerException.class, () -> CatalogMedia.create(null, "Titolo", authorId));
         assertThrows(IllegalArgumentException.class,
                 () -> CatalogMedia.create(Path.of("item.bin"), " ", authorId));
-        assertThrows(NullPointerException.class,
-                () -> CatalogMedia.create(Path.of("item.bin"), "Titolo", null));
     }
 
     @Test

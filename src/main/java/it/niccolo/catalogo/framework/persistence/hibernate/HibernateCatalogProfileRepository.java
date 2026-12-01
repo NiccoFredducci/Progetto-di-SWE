@@ -40,6 +40,7 @@ public final class HibernateCatalogProfileRepository implements CatalogProfileRe
             entity.id = profile.id().toString();
             entity.name = profile.name();
             entity.photoPath = pathString(profile.photoPath());
+            entity.avatarColor = profile.avatarColorHex();
             entity.preferredMedia = profile.preferredMediaIds().stream()
                     .map(id -> session.getReference(MediaEntity.class, id.toString()))
                     .collect(Collectors.toSet());
@@ -68,6 +69,7 @@ public final class HibernateCatalogProfileRepository implements CatalogProfileRe
         Set<UUID> authorIds = entity.preferredAuthors.stream()
                 .map(author -> UUID.fromString(author.id)).collect(Collectors.toSet());
         return new CatalogProfile(UUID.fromString(entity.id), entity.name, toPath(entity.photoPath),
+                entity.avatarColor,
                 mediaIds, authorIds);
     }
 

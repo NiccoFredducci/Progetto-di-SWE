@@ -1,3 +1,5 @@
 \chapter{Conclusioni}
 
-Il nucleo generico rappresenta profili, media, sezioni e autori/contributori e coordina preferenze e associazioni tramite servizi applicativi disaccoppiati dai repository concreti. Adapter Hibernate persistono le entità e le relazioni in SQLite, mantenendo il dominio indipendente dalla tecnologia di persistenza. Il modello, i servizi e la persistenza sono verificati con venti test unitari, applicativi e d'integrazione.
+Il catalogo dispone di un nucleo generico per profili, media, sezioni e autori/contributori, servizi applicativi e persistenza relazionale SQLite tramite Hibernate. La schermata Swing consente di selezionare e gestire i profili attraverso gli stessi servizi del framework e di creare sezioni vuote con la validazione di unicità. La consultazione e la gestione completa degli altri contenuti condivisi non fanno parte del perimetro realizzato.
+
+Ventitré test automatici coprono invarianti di dominio, casi d'uso applicativi, persistenza e aggiornamento dei database precedenti. Le prove funzionali attraverso l'interfaccia su un database isolato confermano i flussi di gestione dei profili e della creazione dei generi, comprese le conferme, la persistenza e il recupero del focus.

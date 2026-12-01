@@ -4,10 +4,11 @@ import java.nio.file.Path;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
-/** A generic catalog item backed by a file, with one required author and optional sections. */
+/** A generic catalog item backed by a file, with an optional author and optional sections. */
 public final class CatalogMedia {
     private final UUID id;
     private final Path filePath;
@@ -24,7 +25,7 @@ public final class CatalogMedia {
         this.title = DomainValidation.requiredText(title, "title");
         this.description = description;
         this.coverPath = coverPath;
-        this.authorId = Objects.requireNonNull(authorId, "authorId must not be null");
+        this.authorId = authorId;
         this.sectionIds = immutableIds(sectionIds);
     }
 
@@ -32,12 +33,16 @@ public final class CatalogMedia {
         return new CatalogMedia(UUID.randomUUID(), filePath, title, null, null, authorId, Set.of());
     }
 
+    public static CatalogMedia create(Path filePath, String title) {
+        return create(filePath, title, null);
+    }
+
     public UUID id() { return id; }
     public Path filePath() { return filePath; }
     public String title() { return title; }
     public String description() { return description; }
     public Path coverPath() { return coverPath; }
-    public UUID authorId() { return authorId; }
+    public Optional<UUID> authorId() { return Optional.ofNullable(authorId); }
     public Set<UUID> sectionIds() { return sectionIds; }
 
     public CatalogMedia withSection(UUID sectionId) {

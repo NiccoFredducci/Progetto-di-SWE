@@ -20,6 +20,8 @@ public class ProfileEntity {
     public String name;
     @Column(name = "photo_path")
     public String photoPath;
+    @Column(name = "avatar_color", length = 7)
+    public String avatarColor;
     @ManyToMany(fetch = FetchType.EAGER)
     @JoinTable(name = "profile_preferred_media",
             joinColumns = @JoinColumn(name = "profile_id"),

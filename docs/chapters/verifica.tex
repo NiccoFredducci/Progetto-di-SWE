@@ -1,7 +1,7 @@
 \chapter{Verifica}
 
 \section{Test del modello e dei servizi}
-Il modello, i servizi e la persistenza sono verificati con venti test JUnit 5: otto casi sul dominio, sette casi applicativi e cinque test d'integrazione SQLite. I metodi hanno nomi descrittivi in italiano; le annotazioni \texttt{@DisplayName} forniscono una descrizione estesa negli ambienti compatibili. La prima tabella collega i test del dominio alle regole verificate:
+Il modello, i servizi e la persistenza sono verificati con ventitré test JUnit 5: otto casi sul dominio, otto casi applicativi e sette test d'integrazione SQLite. I metodi hanno nomi descrittivi in italiano; le annotazioni \texttt{@DisplayName} forniscono una descrizione estesa negli ambienti compatibili. La prima tabella collega i test del dominio alle regole verificate:
 
 \begin{center}
 \small
@@ -16,9 +16,9 @@ Rifiuto del nome profilo assente o vuoto & Il profilo non accetta un nome nullo 
 \hline
 Preferenze personali e non modificabili & Profili distinti possono preferire gli stessi media e autori; modificare le preferenze restituisce un nuovo profilo e non espone insiemi modificabili. \\
 \hline
-Media con autore e senza sezioni & File, titolo e un autore sono obbligatori; le sezioni possono essere assenti. \\
+Media senza associazioni opzionali & File e titolo sono obbligatori; autore e sezioni possono essere assenti. \\
 \hline
-Rifiuto dei dati obbligatori del media mancanti & Il media rifiuta file o autore assenti e titolo vuoto. \\
+Rifiuto dei dati obbligatori del media mancanti & Il media rifiuta file assente o titolo vuoto. \\
 \hline
 Media associato a più sezioni & Sono ammesse più sezioni e l'insieme ricevuto viene copiato e protetto da modifiche esterne. \\
 \hline
@@ -32,7 +32,7 @@ Autore con il solo nome & Foto e descrizione dell'autore possono essere assenti.
 Gli otto test del dominio sono stati superati senza errori o fallimenti. L'output della console resta quello riepilogativo standard di Maven/Surefire; i nomi dei metodi e i dettagli dei singoli casi sono disponibili nel codice e nei report generati, mentre questa tabella ne esplicita il collegamento alle regole di dominio.
 
 \section{Test dei servizi applicativi}
-I sette test applicativi usano repository in memoria e verificano le operazioni orchestrate da \texttt{CatalogService}:
+Gli otto test applicativi usano repository in memoria e verificano le operazioni orchestrate da \texttt{CatalogService}, inclusa la creazione e modifica del profilo con conservazione delle preferenze:
 \begin{center}
 \small
 \renewcommand{\arraystretch}{1.2}
@@ -41,6 +41,8 @@ I sette test applicativi usano repository in memoria e verificano le operazioni 
 \textbf{Caso di test} & \textbf{Regola verificata} \\
 \hline
 Catalogo condiviso e preferenze isolate & Profili diversi leggono gli stessi media e autori, ma mantengono insiemi di preferenze indipendenti; le preferenze possono essere aggiunte e rimosse. \\
+\hline
+Creazione e modifica del profilo & L'identificativo e le preferenze restano invariati aggiornando nome, foto e colore del segnaposto; un identificativo sconosciuto viene rifiutato. \\
 \hline
 Eliminazione di un profilo & La cancellazione rimuove il profilo e le sue preferenze, preservando media, autori, sezioni e preferenze degli altri profili. \\
 \hline
@@ -57,10 +59,10 @@ Nomi di sezione equivalenti & Il servizio rifiuta una seconda sezione che differ
 \end{tabular}
 \end{center}
 
-La suite completa è stata eseguita con \texttt{mvn -o clean test}: quindici test superati, nessun errore o fallimento. L'output console conserva il riepilogo standard di Maven/Surefire; i casi sono nominati nel codice e collegati ai vincoli in queste tabelle.
+Gli otto test di dominio e gli otto test di servizi sono stati eseguiti con Maven e superati senza errori o fallimenti. L'output console conserva il riepilogo standard di Maven/Surefire; i casi sono nominati nel codice e collegati ai vincoli in queste tabelle.
 
 \section{Test d'integrazione della persistenza}
-I cinque test d'integrazione usano file SQLite temporanei e gli adapter Hibernate insieme a \texttt{CatalogService}. Verificano i seguenti comportamenti:
+I sette test d'integrazione usano file SQLite temporanei e gli adapter Hibernate insieme a \texttt{CatalogService}. Verificano i seguenti comportamenti:
 
 \begin{center}
 \small
@@ -69,7 +71,7 @@ I cinque test d'integrazione usano file SQLite temporanei e gli adapter Hibernat
 \hline
 \textbf{Caso di test} & \textbf{Regola verificata} \\
 \hline
-Lettura dopo chiusura e riapertura & Profili, media, file, preferenze, autore e sezioni sono ricostruiti dal database con le associazioni attese. \\
+Lettura dopo chiusura e riapertura & Profili (anche aggiornati), media, file, preferenze, autore e sezioni sono ricostruiti dal database con le associazioni attese. \\
 \hline
 Unicità dopo riapertura & Il servizio rifiuta il nome sezione equivalente anche quando il valore già presente proviene dal database. \\
 \hline
@@ -77,9 +79,41 @@ Vincolo univoco relazionale & Il database impedisce due chiavi normalizzate ugua
 \hline
 Chiave esterna autore-media & SQLite rifiuta un media che riferisce un autore inesistente e la scrittura non viene completata. \\
 \hline
+Importazione dei profili preesistenti & L'importazione dalla tabella \texttt{users} è idempotente e non modifica i record sorgente. \\
+\hline
+Migrazione della cardinalità autore-media & L'aggiornamento da una colonna autore obbligatoria a una facoltativa conserva media e associazioni alle sezioni e consente di inserire un media senza autore. \\
+\hline
 Cancellazione del profilo & Dopo la riapertura restano media, autore, sezione e preferenze degli altri profili; il profilo cancellato non ricompare. \\
 \hline
 \end{tabular}
 \end{center}
 
-La suite completa è stata eseguita con \texttt{mvn -o clean test}: venti test superati, nessun errore o fallimento. I test d'integrazione coprono le relazioni e i vincoli del database temporaneo; non verificano ancora l'uso di questi adapter dalla schermata Swing.
+La suite completa è stata eseguita con \texttt{mvn -o clean test}: ventitré test superati, nessun errore o fallimento.
+
+\clearpage
+\section{Verifica funzionale dell'interfaccia}
+L'interfaccia usa gli stessi servizi e adattatori persistenti delle prove precedenti. Le prove manuali seguenti impiegano un database SQLite isolato dal catalogo dell'utente, un profilo artificiale importato e un'immagine di prova. Il risultato atteso è stato osservato in tutti i casi riportati.
+
+\begin{center}
+\small
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{|p{5.2cm}|p{8.8cm}|}
+\hline
+\textbf{Caso di prova} & \textbf{Esito osservato} \\
+\hline
+Profilo importato, apertura e ritorno & Avatar con lo stesso colore nella selezione e nell'editor; Indietro senza modifiche torna al catalogo senza chiedere conferma. \\
+\hline
+Creazione di un profilo & Nome vuoto rifiutato con avviso; annullando l'uscita il nome inserito resta presente. Il caricamento della foto produce un ritaglio circolare; il salvataggio e la riapertura dell'applicazione mostrano il profilo e la foto. \\
+\hline
+Modifica del profilo & Modificando il nome, rimuovendo la foto e scegliendo il colore, il salvataggio aggiorna la selezione e l'editor; il segnaposto mantiene il colore scelto. \\
+\hline
+Cancellazione con conferma & Il rifiuto conserva il profilo; la conferma rimuove soltanto il profilo artificiale dalla selezione, mantenendo l'altro. Le associazioni condivise sono verificate dai test d'integrazione. \\
+\hline
+Creazione di un genere & Il nome vuoto o equivalente genera un messaggio rosso inline. Dopo aver salvato «Dramma», anche « dramma » è rifiutato; il duplicato è riconosciuto anche dopo il riavvio. Il clic sullo sfondo o Esc con selezione attiva annulla. \\
+\hline
+Riattivazione della tastiera & Spostato il mouse sullo sfondo, il primo Invio, Tab o freccia ripristina la selezione precedente; il secondo attiva o sposta il controllo. Nel campo Nome il primo carattere ripristina il focus; il secondo viene inserito. Dopo la chiusura dell'overlay, Tab riprende la navigazione nel catalogo. \\
+\hline
+Navigazione e disposizione & Le schede dimostrative film/autore e la vista Autori sono raggiungibili. I controlli di supporto mantengono le dimensioni al cambio di evidenziazione; i form film/autore allineano campi e immagine in alto, e le foto dei profili sono circolari. \\
+\hline
+\end{tabular}
+\end{center}

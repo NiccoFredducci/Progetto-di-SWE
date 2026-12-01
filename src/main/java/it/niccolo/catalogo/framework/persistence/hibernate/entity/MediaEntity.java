@@ -25,8 +25,8 @@ public class MediaEntity {
     public String description;
     @Column(name = "cover_path", length = 4000)
     public String coverPath;
-    @ManyToOne(fetch = FetchType.EAGER, optional = false)
-    @JoinColumn(name = "author_id", nullable = false)
+    @ManyToOne(fetch = FetchType.EAGER, optional = true)
+    @JoinColumn(name = "author_id", nullable = true)
     public AuthorEntity author;
     @ManyToMany(fetch = FetchType.EAGER)
     @JoinTable(name = "media_sections",

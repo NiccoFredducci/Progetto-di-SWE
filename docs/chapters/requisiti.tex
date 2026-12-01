@@ -1,20 +1,20 @@
 \chapter{Requisiti e modello funzionale}
 
 \section{Confine e attore}
-Il sistema è un'applicazione locale usata da persone che operano sul catalogo attraverso un profilo. Il profilo individua preferenze personali; media, sezioni e autori appartengono invece a un catalogo condiviso. L'incremento descritto in questa relazione formalizza e modella il nucleo di questi concetti, senza attribuire al profilo la proprietà dei contenuti.
+Il sistema è un'applicazione locale usata da persone che operano sul catalogo attraverso un profilo. Il profilo individua preferenze personali; media, sezioni e autori appartengono invece a un catalogo condiviso. L'incremento descritto realizza il modello e i servizi del catalogo e fornisce i flussi grafici di selezione, creazione, modifica ed eliminazione dei profili. La shell del catalogo permette inoltre la creazione di una sezione vuota; le viste di consultazione e gli altri flussi di gestione dei contenuti non sono ancora realizzati.
 
 \section{Regole del dominio affrontate}
 Il modello generico considera quattro entità:
 \begin{itemize}
-  \item un \textbf{profilo}, identificato da un nome obbligatorio, con foto facoltativa e preferenze personali per media e autori;
-  \item un \textbf{media}, identificato dai dati obbligatori file e titolo, con descrizione e copertina facoltative e un solo autore associato;
+  \item un \textbf{profilo}, con nome obbligatorio, con foto facoltativa e preferenze personali per media e autori;
+  \item un \textbf{media}, con file e titolo obbligatori, con descrizione e copertina facoltative e zero o un autore associato;
   \item una \textbf{sezione}, identificata da un nome obbligatorio;
-  \item un \textbf{autore/contributore}, identificato da un nome obbligatorio, con foto e descrizione facoltative.
+  \item un \textbf{autore/contributore}, con nome obbligatorio, con foto e descrizione facoltative.
 \end{itemize}
 
-Le preferenze profilo-media e profilo-autore sono molti-a-molti. La relazione media-sezione è molti-a-molti e facoltativa su entrambi i lati: il media può non appartenere a sezioni e una sezione può essere vuota. Ogni media ha esattamente un autore; un autore può essere associato a nessuno o a più media. Gli elementi del catalogo sono condivisi tra i profili, mentre le preferenze restano personali.
+Le preferenze profilo-media e profilo-autore sono molti-a-molti. La relazione media-sezione è molti-a-molti e facoltativa su entrambi i lati: il media può non appartenere a sezioni e una sezione può essere vuota. Un media può non avere un autore o riferirne uno solo; un autore può essere associato a nessuno o a più media. Gli elementi del catalogo sono condivisi tra i profili, mentre le preferenze restano personali.
 
-I nomi delle sezioni sono univoci nel catalogo: non possono esistere due sezioni con lo stesso nome.
+I nomi delle sezioni sono univoci nel catalogo: le differenze di maiuscole e minuscole, spazi ridondanti e forme Unicode canonicamente equivalenti non rendono distinti due nomi; gli accenti restano significativi.
 
 \section{Istanza per film}
 Nel dominio applicativo, un film è un media, un genere è una sezione e l'autore di film è un autore/contributore. Un film può appartenere a più generi o a nessuno. Questa relazione usa la terminologia generica nel modello e quella specifica del catalogo solo quando descrive l'istanza.

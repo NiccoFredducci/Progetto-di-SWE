@@ -1,0 +1,133 @@
+package it.niccolo.catalogo.ui;
+
+import it.niccolo.catalogo.framework.application.CatalogService;
+import it.niccolo.catalogo.framework.application.DuplicateCatalogSectionNameException;
+import java.awt.BorderLayout;
+import java.awt.Color;
+import java.awt.Dimension;
+import java.awt.Font;
+import java.awt.GridBagConstraints;
+import java.awt.GridBagLayout;
+import java.awt.Insets;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import javax.swing.BorderFactory;
+import javax.swing.JComponent;
+import javax.swing.JLabel;
+import javax.swing.JPanel;
+import javax.swing.JTextField;
+import javax.swing.KeyStroke;
+import javax.swing.SwingConstants;
+import javax.swing.SwingUtilities;
+
+/** Full-window, dismissible overlay for creating an empty catalog section. */
+final class SectionCreationOverlay extends JPanel {
+    private final CatalogService catalog;
+    private final Runnable dismissed;
+    private final RoundedTextField name = new RoundedTextField("");
+    private final JLabel error = new JLabel(" ", SwingConstants.LEFT);
+
+    SectionCreationOverlay(CatalogService catalog, Runnable dismissed) {
+        this.catalog = catalog;
+        this.dismissed = dismissed;
+        setOpaque(false);
+        setLayout(new BorderLayout());
+        setFocusable(true);
+
+        JPanel top = backgroundRegion(new BorderLayout());
+        top.setBorder(BorderFactory.createEmptyBorder(UiMetrics.PAGE_MARGIN,
+                UiMetrics.PAGE_PADDING, 0, UiMetrics.PAGE_PADDING));
+        FlatButton close = new FlatButton("Indietro");
+        close.setIcon(UiIcon.back());
+        close.addActionListener(event -> close());
+        top.add(close, BorderLayout.WEST);
+        add(top, BorderLayout.NORTH);
+
+        JPanel center = backgroundRegion(new GridBagLayout());
+        JPanel form = new JPanel(new GridBagLayout());
+        form.setOpaque(false);
+        form.setPreferredSize(new Dimension(620, 150));
+        form.addMouseListener(new MouseAdapter() {
+            @Override public void mousePressed(MouseEvent event) { close(); }
+        });
+        JLabel title = new JLabel("Nome del genere", SwingConstants.LEFT);
+        title.setForeground(UiTheme.HONEYDEW);
+        title.setFont(UiTheme.font(18, Font.PLAIN));
+        name.setFont(UiTheme.font(18, Font.PLAIN));
+        name.setBackground(UiTheme.HONEYDEW);
+        name.setForeground(UiTheme.SPACE_INDIGO);
+        error.setForeground(new Color(255, 105, 105));
+        error.setFont(UiTheme.font(14, Font.PLAIN));
+        GridBagConstraints c = new GridBagConstraints();
+        c.gridx = 0;
+        c.gridy = 0;
+        c.weightx = 1;
+        c.fill = GridBagConstraints.HORIZONTAL;
+        c.insets = new Insets(4, 0, 8, 0);
+        form.add(title, c);
+        c.gridy++;
+        c.insets = new Insets(0, 0, 2, 0);
+        form.add(name, c);
+        c.gridy++;
+        c.insets = new Insets(0, 0, 0, 0);
+        form.add(error, c);
+        center.add(form);
+        add(center, BorderLayout.CENTER);
+
+        JPanel bottom = backgroundRegion(new BorderLayout());
+        FlatButton save = new FlatButton("Salva");
+        save.addActionListener(event -> save());
+        JPanel saveSlot = new JPanel(new BorderLayout());
+        saveSlot.setOpaque(false);
+        saveSlot.addMouseListener(new MouseAdapter() {
+            @Override public void mousePressed(MouseEvent event) { close(); }
+        });
+        saveSlot.setBorder(BorderFactory.createEmptyBorder(0, 0, UiMetrics.PAGE_MARGIN, UiMetrics.PAGE_PADDING));
+        saveSlot.add(save, BorderLayout.EAST);
+        bottom.add(saveSlot, BorderLayout.EAST);
+        add(bottom, BorderLayout.SOUTH);
+
+        getInputMap(JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT)
+                .put(KeyStroke.getKeyStroke("ESCAPE"), "dismiss-section-overlay");
+        getActionMap().put("dismiss-section-overlay", new javax.swing.AbstractAction() {
+            @Override public void actionPerformed(java.awt.event.ActionEvent event) { close(); }
+        });
+        UiKeyboardNavigation.install(this);
+        SwingUtilities.invokeLater(() -> name.requestFocusInWindow());
+    }
+
+    private JPanel backgroundRegion(java.awt.LayoutManager layout) {
+        JPanel region = new JPanel(layout);
+        region.setOpaque(false);
+        region.addMouseListener(new MouseAdapter() {
+            @Override public void mousePressed(MouseEvent event) { close(); }
+        });
+        return region;
+    }
+
+    private void save() {
+        try {
+            catalog.createSection(name.getText());
+            close();
+        } catch (DuplicateCatalogSectionNameException exception) {
+            error.setText("Esiste già un genere con un nome equivalente.");
+            name.requestFocusInWindow();
+        } catch (RuntimeException exception) {
+            error.setText(name.getText().isBlank() ? "Il nome del genere è obbligatorio."
+                    : exception.getMessage() == null ? "Nome del genere non valido." : exception.getMessage());
+            name.requestFocusInWindow();
+        }
+    }
+
+    private void close() {
+        dismissed.run();
+    }
+
+    @Override protected void paintComponent(java.awt.Graphics graphics) {
+        java.awt.Graphics2D g = (java.awt.Graphics2D) graphics.create();
+        g.setColor(new Color(0, 0, 0, 190));
+        g.fillRect(0, 0, getWidth(), getHeight());
+        g.dispose();
+        super.paintComponent(graphics);
+    }
+}

@@ -16,7 +16,8 @@ public final class InMemoryCatalogMediaRepository implements CatalogMediaReposit
     @Override public Optional<CatalogMedia> findById(UUID id) { return Optional.ofNullable(media.get(id)); }
     @Override public List<CatalogMedia> findAll() { return new ArrayList<>(media.values()); }
     @Override public List<CatalogMedia> findByAuthorId(UUID authorId) {
-        return media.values().stream().filter(item -> item.authorId().equals(authorId)).collect(Collectors.toList());
+        return media.values().stream().filter(item -> item.authorId().filter(authorId::equals).isPresent())
+                .collect(Collectors.toList());
     }
     @Override public List<CatalogMedia> findBySectionId(UUID sectionId) {
         return media.values().stream().filter(item -> item.sectionIds().contains(sectionId)).collect(Collectors.toList());

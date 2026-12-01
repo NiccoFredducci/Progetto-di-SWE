@@ -1,9 +1,9 @@
 package it.niccolo.catalogo.framework.application;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import it.niccolo.catalogo.framework.domain.CatalogAuthor;
 import it.niccolo.catalogo.framework.domain.CatalogMedia;
@@ -21,6 +21,26 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 class CatalogServiceTest {
+
+    @Test
+    @DisplayName("Creare e modificare un profilo conserva le sue preferenze")
+    void creazioneEModificaProfiloConservanoPreferenze() {
+        TestContext context = new TestContext();
+        CatalogProfile profile = context.service.createProfile("Profilo", null, "#123456");
+        CatalogAuthor author = context.service.addAuthor(CatalogAuthor.create("Autore"));
+        context.service.preferAuthor(profile.id(), author.id());
+
+        CatalogProfile updated = context.service.updateProfile(profile.id(), "Profilo rinominato",
+                Path.of("avatar.png"), "#ABCDEF");
+
+        assertEquals(profile.id(), updated.id());
+        assertEquals("Profilo rinominato", updated.name());
+        assertEquals(Path.of("avatar.png"), updated.photoPath());
+        assertEquals("#ABCDEF", updated.avatarColorHex());
+        assertEquals(Set.of(author.id()), updated.preferredAuthorIds());
+        assertThrows(CatalogEntityNotFoundException.class,
+                () -> context.service.updateProfile(UUID.randomUUID(), "Nome", null, "#123456"));
+    }
 
     @Test
     @DisplayName("Il catalogo è condiviso mentre le preferenze restano per profilo")
