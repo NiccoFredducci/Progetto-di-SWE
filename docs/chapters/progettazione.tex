@@ -24,6 +24,29 @@ Media--autore & media: zero o uno; autore: zero o più & Identificatore autore f
 \section{Servizi applicativi e repository}
 \texttt{CatalogService} coordina i casi d'uso senza accedere direttamente al database o a collezioni concrete. Le dipendenze dai profili, media, sezioni e autori sono espresse tramite interfacce repository; adattatori in memoria supportano le verifiche applicative e adattatori Hibernate realizzano la persistenza. Il servizio valida i riferimenti presenti e applica l'unicità delle sezioni. La cancellazione del profilo opera sul profilo e sulle sue preferenze, lasciando invariato il catalogo condiviso.
 
+\section{Proiezione di lettura e specializzazione}
+La consultazione richiede la risoluzione di riferimenti fra entità, ma non nuovi dati persistenti. Il servizio generico produce \texttt{CatalogOverview}, una proiezione immutabile che raccoglie il profilo, le sue preferenze per i media, le sezioni, i media non classificati e per ciascun media l'autore facoltativo e le sezioni associate. Le sezioni reali, comprese quelle vuote, conservano la propria identità. Il servizio accetta un comparatore testuale e un predicato sulle voci, così la stessa operazione sostiene diverse politiche di ordinamento e selezione senza dipendere dalla lingua o dal tipo di media.
+
+\texttt{FilmCatalogController}, nel package \texttt{film.application}, dipende dal servizio generico. È responsabile della traduzione della proiezione nei gruppi della vista e delle politiche specifiche del catalogo film: ordinamento italiano, precedenza dei campi di ricerca, visibilità dei gruppi e comandi di preferenza del profilo attivo. La decisione di mostrare le sezioni vuote e il gruppo sintetico dei film non classificati non diventa un vincolo del framework. I gruppi sintetici non hanno l'identificativo di una sezione: i preferiti sono derivati da relazioni già presenti nel modello, non da una duplicazione di media o generi.
+
+\begin{center}
+\small
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{|p{5.0cm}|p{9.5cm}|}
+\hline
+\textbf{Componente} & \textbf{Responsabilità nella consultazione} \\
+\hline
+Interfaccia Swing & Acquisire azioni e query, visualizzare gruppi, dettagli e stato delle preferenze. \\
+\hline
+\texttt{FilmCatalogController} & Applicare criteri specifici di ricerca e ordinamento e tradurre la proiezione generica in righe consultabili. \\
+\hline
+\texttt{CatalogService} & Leggere e risolvere le associazioni, produrre la proiezione e coordinare gli aggiornamenti di preferenza. \\
+\hline
+Repository e adattatori & Caricare e salvare le entità e le associazioni attraverso le porte del framework. \\
+\hline
+\end{tabular}
+\end{center}
+
 \section{Vincoli rappresentati}
 I dati propri obbligatori sono: nome per profilo, autore e sezione; file e titolo per media. L'associazione all'autore è facoltativa. Descrizioni, fotografie e sezioni possono mancare. Le collezioni sono copiate e rese non modificabili dall'esterno. Il modello applica le invarianti locali; il servizio verifica le relazioni tra entità.
 
@@ -59,7 +82,9 @@ La persistenza traduce gli identificatori UUID e i percorsi dei file in valori t
 
 Le chiavi esterne SQLite sono attivate dalla connessione. Hibernate genera e aggiorna lo schema a partire dalle entità di persistenza, separate dalle classi di dominio.
 
-\section{Interfaccia di supporto}
-La schermata di selezione presenta i profili come avatar circolari in una fila centrata e una scheda con il simbolo «+» per la creazione. Creazione e modifica condividono una pagina con campo nome, scelta della foto o del colore segnaposto e azione di salvataggio; l'uscita dal form modificato richiede conferma. Il menu del profilo nella shell consente di modificare le impostazioni o uscire. Il menu delle azioni apre le schede dimostrative per film e autori; «Aggiungi genere» apre un overlay dedicato che permette di creare una sezione vuota e persistente. Il comando in basso a destra apre la griglia autori. I form film e autore mostrano i campi previsti ma non persistono ancora i dati.
+La cancellazione di una sezione è definita come operazione del repository che comprende la rimozione dei suoi collegamenti media-sezione. Il vincolo di integrità richiede di rimuovere prima i collegamenti e poi la riga della sezione, senza propagare la cancellazione ai media. L'adattatore Hibernate effettua entrambe le operazioni in una transazione; l'adattatore in memoria condivide il repository media per rispettare lo stesso contratto.
 
-Il tema usa colori pieni: Space Indigo \texttt{\#2B2D42}, Dusk Blue \texttt{\#325D76} e Honeydew \texttt{\#F0FFF0}. Il font Lato è usato quando disponibile, con fallback sans-serif. Le schede dei profili, le schede autore e la locandina verticale hanno dimensioni nominali nel rapporto 3:4; gli avatar di profili e autori ritagliano l'immagine in forma circolare e hanno un contorno nero. Il simbolo per creare un profilo non è rappresentato come avatar circolare. I raggi configurabili per schede, pulsanti/barra di ricerca e dettagli media, insieme ai margini e padding comuni, sono centralizzati in \texttt{UiMetrics}. Pulsanti, barra di ricerca e campi per il nome del profilo e del genere hanno forma a pillola; la lente è contenuta nella barra. Il raggio ampio viene limitato alle dimensioni dei controlli. Il form informativo e l'area immagine delle pagine film e autore sono allineati in alto. L'overlay per il genere colloca il comando indietro in alto a sinistra e il salvataggio in basso a destra. Le icone sono disegnate con primitive Swing anziché essere caratteri del font, così non dipendono dalla copertura Unicode del font installato.
+\section{Interfaccia di supporto}
+La schermata di selezione presenta i profili come avatar circolari in una fila centrata e una scheda con il simbolo «+» per la creazione. Creazione e modifica condividono una pagina con campo nome, scelta della foto o del colore segnaposto e azione di salvataggio; l'uscita dal form modificato richiede conferma. Il menu del profilo consente di modificare le impostazioni o uscire. La navigazione mostra i gruppi del catalogo in una pagina centrale con scorrimento verticale; le righe di locandine scorrono orizzontalmente. La ricerca agisce sulla stessa pagina. Cliccando una locandina si apre una scheda sovrapposta con i dati del film e i cuori per le preferenze. Il comando in basso a destra apre la griglia autori, di quattro schede per riga. «Aggiungi genere» apre un overlay dedicato che crea una sezione vuota e persistente, visibile nella navigazione al ritorno.
+
+Il tema usa colori pieni (Space Indigo, Dusk Blue e Honeydew), schede verticali 3:4 e avatar circolari con contorno nero. Margini, padding, raggi delle schede, pulsanti, barra ricerca e dettagli sono parametri condivisi in \texttt{UiMetrics}. Le forme a pillola e le icone vettoriali sono indipendenti dai glifi del font. Le schermate condividono la navigazione con mouse, frecce, Tab e Invio.

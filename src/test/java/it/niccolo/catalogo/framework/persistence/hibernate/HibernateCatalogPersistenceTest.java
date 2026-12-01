@@ -27,6 +27,97 @@ class HibernateCatalogPersistenceTest {
     Path temporaryDirectory;
 
     @Test
+    @DisplayName("La cancellazione di una sezione dissocia i media in SQLite senza perdere contenuti o preferenze")
+    void eliminaSezioneEConservaMediaDopoRiapertura() {
+        Path file = temporaryDirectory.resolve("elimina-genere.db");
+        UUID removed, retained, profile, single, shared, author;
+        try (HibernateCatalogDatabase database = new HibernateCatalogDatabase(file)) {
+            var service = new CatalogService(new HibernateCatalogProfileRepository(database),
+                    new HibernateCatalogMediaRepository(database), new HibernateCatalogSectionRepository(database),
+                    new HibernateCatalogAuthorRepository(database));
+            profile = service.createProfile("Ada").id();
+            author = service.addAuthor(CatalogAuthor.create("Autore")).id();
+            removed = service.createSection("Dramma").id();
+            retained = service.createSection("Avventura").id();
+            single = service.addMedia(new CatalogMedia(UUID.randomUUID(), Path.of("solo.mp4"), "Solo", null, null,
+                    author, Set.of(removed))).id();
+            shared = service.addMedia(new CatalogMedia(UUID.randomUUID(), Path.of("due.mp4"), "Due", null, null,
+                    author, Set.of(removed, retained))).id();
+            service.preferMedia(profile, single);
+            service.preferAuthor(profile, author);
+            service.deleteSection(removed);
+        }
+        try (HibernateCatalogDatabase database = new HibernateCatalogDatabase(file)) {
+            var service = new CatalogService(new HibernateCatalogProfileRepository(database),
+                    new HibernateCatalogMediaRepository(database), new HibernateCatalogSectionRepository(database),
+                    new HibernateCatalogAuthorRepository(database));
+            assertEquals(1, service.sections().size());
+            assertEquals(retained, service.sections().getFirst().id());
+            assertEquals(2, service.media().size());
+            assertEquals(Set.of(), service.media().stream().filter(m -> m.id().equals(single)).findFirst().orElseThrow().sectionIds());
+            assertEquals(Set.of(retained), service.media().stream().filter(m -> m.id().equals(shared)).findFirst().orElseThrow().sectionIds());
+            assertEquals(Set.of(single), service.profile(profile).preferredMediaIds());
+            assertEquals(Set.of(author), service.profile(profile).preferredAuthorIds());
+            assertEquals(2, service.mediaByAuthor(author).size());
+            var controller = new it.niccolo.catalogo.film.application.FilmCatalogController(service);
+            assertEquals(java.util.List.of("Preferiti", "Avventura", "Senza genere"),
+                    controller.rows(profile, "").stream().map(r -> r.name()).toList());
+        }
+    }
+
+    @Test
+    @DisplayName("La consultazione e le preferenze personali sono ricostruite dopo la riapertura di SQLite")
+    void consultazioneEPrioritaDopoRiapertura() {
+        Path file = temporaryDirectory.resolve("consultazione.db");
+        UUID profile;
+        UUID other;
+        UUID author;
+        UUID favorite;
+        try (HibernateCatalogDatabase database = new HibernateCatalogDatabase(file)) {
+            var service = new CatalogService(new HibernateCatalogProfileRepository(database),
+                    new HibernateCatalogMediaRepository(database), new HibernateCatalogSectionRepository(database),
+                    new HibernateCatalogAuthorRepository(database));
+            profile = service.createProfile("Ada").id();
+            other = service.createProfile("Bruno").id();
+            author = service.addAuthor(CatalogAuthor.create("Luna Rossi")).id();
+            UUID drama = service.createSection("Dramma").id();
+            UUID adventure = service.createSection("Avventura").id();
+            service.createSection("Animazione");
+            favorite = service.addMedia(new CatalogMedia(UUID.randomUUID(), Path.of("luna.mp4"), "Zeta Luna",
+                    null, null, author, Set.of(drama, adventure))).id();
+            service.addMedia(new CatalogMedia(UUID.randomUUID(), Path.of("alba.mp4"), "Alba", "Luna in cielo",
+                    null, null, Set.of(drama)));
+            service.addMedia(CatalogMedia.create(Path.of("solo.mp4"), "Solo"));
+            service.preferMedia(profile, favorite);
+            service.preferAuthor(profile, author);
+        }
+        try (HibernateCatalogDatabase database = new HibernateCatalogDatabase(file)) {
+            var service = new CatalogService(new HibernateCatalogProfileRepository(database),
+                    new HibernateCatalogMediaRepository(database), new HibernateCatalogSectionRepository(database),
+                    new HibernateCatalogAuthorRepository(database));
+            var controller = new it.niccolo.catalogo.film.application.FilmCatalogController(service);
+            assertEquals(java.util.List.of("Preferiti", "Avventura", "Dramma", "Senza genere", "Animazione"),
+                    controller.rows(profile, "").stream().map(r -> r.name()).toList());
+            assertEquals(java.util.List.of("Avventura", "Dramma", "Senza genere", "Animazione"),
+                    controller.rows(other, "").stream().map(r -> r.name()).toList());
+            assertEquals(java.util.List.of("Zeta Luna", "Alba"), controller.rows(profile, "LUNA").getLast()
+                    .films().stream().map(entry -> entry.media().title()).toList());
+            assertEquals(Set.of(author), controller.profile(profile).preferredAuthorIds());
+            assertTrue(controller.profile(other).preferredAuthorIds().isEmpty());
+            controller.setFilmFavorite(profile, favorite, false);
+            controller.setAuthorFavorite(profile, author, false);
+        }
+        try (HibernateCatalogDatabase database = new HibernateCatalogDatabase(file)) {
+            var service = new CatalogService(new HibernateCatalogProfileRepository(database),
+                    new HibernateCatalogMediaRepository(database), new HibernateCatalogSectionRepository(database),
+                    new HibernateCatalogAuthorRepository(database));
+            assertTrue(service.profile(profile).preferredMediaIds().isEmpty());
+            assertTrue(service.profile(profile).preferredAuthorIds().isEmpty());
+            assertEquals(3, service.media().size());
+        }
+    }
+
+    @Test
     @DisplayName("I profili già presenti vengono importati una sola volta senza alterare la tabella originale")
     void importaProfiliLegacyInModoIdempotente() throws Exception {
         Path file = temporaryDirectory.resolve("profili-preesistenti.db");

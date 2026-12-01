@@ -43,11 +43,23 @@ final class UiKeyboardNavigation {
         synchronized (STATES) { STATES.put(root, state); }
         registerPointerObserver(root, state);
         registerKeyboardDispatcher(root, state);
+        refreshControls(root);
+    }
+
+    /** Registers controls added by a newly rendered catalog without installing another dispatcher. */
+    static void refreshControls(JComponent root) {
+        ScreenState state = STATES.get(root);
+        if (state == null) return;
         for (Component component : controls(root)) {
             if (component instanceof JComponent control) {
+                if (control.getClientProperty(ScreenState.class) == state) continue;
+                control.putClientProperty(ScreenState.class, state);
                 control.addFocusListener(new java.awt.event.FocusAdapter() {
                     @Override public void focusGained(java.awt.event.FocusEvent event) {
-                        if (state.keyboardMode) refresh(root, state);
+                        if (state.keyboardMode) {
+                            reveal(control);
+                            refresh(root, state);
+                        }
                     }
 
                     @Override public void focusLost(java.awt.event.FocusEvent event) {
@@ -62,6 +74,19 @@ final class UiKeyboardNavigation {
             bindArrow(button, root, KeyEvent.VK_DOWN, 1);
         }
         refresh(root, state);
+    }
+
+    private static void reveal(JComponent control) {
+        // A catalog card is inside two viewports. Scrolling only the inner one
+        // would leave a focused card above or below the visible catalog page.
+        Component visible = control instanceof RoundedCardButton button && button.isFullBleed()
+                && control.getParent() != null ? control.getParent() : control;
+        for (Container ancestor = control.getParent(); ancestor != null; ancestor = ancestor.getParent()) {
+            if (ancestor instanceof javax.swing.JViewport viewport) {
+                viewport.scrollRectToVisible(SwingUtilities.convertRectangle(visible,
+                        new java.awt.Rectangle(visible.getSize()), viewport));
+            }
+        }
     }
 
     private static void usePointer(JComponent root, ScreenState state, JComponent target) {
@@ -274,10 +299,10 @@ final class UiKeyboardNavigation {
     private static JComponent nearestControl(Container root, Component source) {
         Component current = source;
         while (current != null && current != root) {
-            if (current instanceof SearchBar searchBar) return searchBar.searchField();
             if (current instanceof JComponent control && isNavigableControl(control)) {
                 return control;
             }
+            if (current instanceof SearchBar searchBar) return searchBar.searchField();
             current = current.getParent();
         }
         return null;
@@ -334,6 +359,12 @@ final class UiKeyboardNavigation {
         button.getInputMap(JComponent.WHEN_FOCUSED).put(KeyStroke.getKeyStroke(keyCode, 0), actionName);
         button.getActionMap().put(actionName, new AbstractAction() {
             @Override public void actionPerformed(ActionEvent event) {
+                Object custom = button.getClientProperty(ArrowNavigator.class);
+                if (custom instanceof ArrowNavigator navigator) {
+                    Component target = navigator.target(keyCode);
+                    if (target != null) target.requestFocusInWindow();
+                    return;
+                }
                 List<Component> items = controls(root);
                 int index = items.indexOf(button);
                 if (index >= 0 && items.size() > 1) {
@@ -341,6 +372,12 @@ final class UiKeyboardNavigation {
                 }
             }
         });
+    }
+
+    @FunctionalInterface interface ArrowNavigator { Component target(int keyCode); }
+
+    static void setArrowNavigator(AbstractButton button, ArrowNavigator navigator) {
+        button.putClientProperty(ArrowNavigator.class, navigator);
     }
 
     private static List<Component> controls(Container root) {

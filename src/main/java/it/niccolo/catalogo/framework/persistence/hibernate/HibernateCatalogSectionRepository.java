@@ -3,6 +3,7 @@ package it.niccolo.catalogo.framework.persistence.hibernate;
 import it.niccolo.catalogo.framework.application.repository.CatalogSectionRepository;
 import it.niccolo.catalogo.framework.domain.CatalogSection;
 import it.niccolo.catalogo.framework.persistence.hibernate.entity.SectionEntity;
+import it.niccolo.catalogo.framework.persistence.hibernate.entity.MediaEntity;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -43,6 +44,22 @@ public final class HibernateCatalogSectionRepository implements CatalogSectionRe
             entity.name = section.name();
             entity.normalizedName = CatalogSection.normalizedName(section.name());
             session.merge(entity);
+            return null;
+        });
+    }
+
+    @Override public void deleteById(UUID id) {
+        database.write(session -> {
+            SectionEntity section = session.find(SectionEntity.class, id.toString());
+            if (section == null) return null;
+            List<MediaEntity> linked = session.createSelectionQuery(
+                            "select distinct m from MediaEntity m join m.sections s where s.id = :id", MediaEntity.class)
+                    .setParameter("id", id.toString()).getResultList();
+            linked.forEach(media -> media.sections.removeIf(member -> member.id.equals(section.id)));
+            // Flush relationship changes before removing the referenced row;
+            // both operations are committed or rolled back together.
+            session.flush();
+            session.remove(section);
             return null;
         });
     }

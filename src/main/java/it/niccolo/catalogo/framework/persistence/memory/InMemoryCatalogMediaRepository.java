@@ -23,4 +23,8 @@ public final class InMemoryCatalogMediaRepository implements CatalogMediaReposit
         return media.values().stream().filter(item -> item.sectionIds().contains(sectionId)).collect(Collectors.toList());
     }
     @Override public void save(CatalogMedia item) { media.put(item.id(), item); }
+
+    void removeSection(UUID sectionId) {
+        media.replaceAll((id, item) -> item.sectionIds().contains(sectionId) ? item.withoutSection(sectionId) : item);
+    }
 }

@@ -10,13 +10,16 @@ import javax.swing.BorderFactory;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.SwingConstants;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
+import java.util.function.Consumer;
 
 /** Search input with its icon contained inside a single pill-shaped control. */
 final class SearchBar extends JPanel {
     private final RoundedTextField field;
     private boolean highlighted;
 
-    SearchBar(String placeholder) {
+    SearchBar(String placeholder, Consumer<String> onChange) {
         super(new BorderLayout(8, 0));
         setOpaque(false);
         setBackground(UiTheme.HONEYDEW);
@@ -27,11 +30,31 @@ final class SearchBar extends JPanel {
         lens.setPreferredSize(new Dimension(24, 24));
         add(lens, BorderLayout.WEST);
 
-        field = new RoundedTextField(placeholder, true);
-        field.setEditable(false);
-        field.setForeground(new Color(0x666666));
+        field = new RoundedTextField("", true);
+        field.setPlaceholder(placeholder);
+        field.setForeground(UiTheme.SPACE_INDIGO);
+        field.setCaretColor(UiTheme.SPACE_INDIGO);
+        field.setFont(UiTheme.font(15, java.awt.Font.PLAIN));
         field.setBackground(UiTheme.HONEYDEW);
+        field.getAccessibleContext().setAccessibleName("Cerca film per titolo, autore o descrizione");
         add(field, BorderLayout.CENTER);
+        FlatButton clear = FlatButton.circle(UiIcon.close(Color.BLACK));
+        clear.setBackground(UiTheme.HONEYDEW);
+        clear.setOutlineColor(Color.BLACK);
+        clear.setOutlineOnlyWhenHighlighted(true);
+        clear.getAccessibleContext().setAccessibleName("Svuota ricerca");
+        clear.setToolTipText("Svuota ricerca");
+        clear.addActionListener(event -> field.setText(""));
+        JPanel clearSlot = new JPanel(new java.awt.GridBagLayout());
+        clearSlot.setOpaque(false);
+        clearSlot.add(clear);
+        add(clearSlot, BorderLayout.EAST);
+        field.getDocument().addDocumentListener(new DocumentListener() {
+            @Override public void insertUpdate(DocumentEvent event) { changed(); }
+            @Override public void removeUpdate(DocumentEvent event) { changed(); }
+            @Override public void changedUpdate(DocumentEvent event) { changed(); }
+            private void changed() { onChange.accept(field.getText()); }
+        });
     }
 
     RoundedTextField searchField() {

@@ -9,6 +9,7 @@ import javax.swing.JTextField;
 final class RoundedTextField extends JTextField {
     private boolean highlighted;
     private final boolean embeddedInPill;
+    private String placeholder = "";
 
     RoundedTextField(String value) {
         this(value, false);
@@ -28,6 +29,11 @@ final class RoundedTextField extends JTextField {
     RoundedTextField(int columns) {
         this("");
         setColumns(columns);
+    }
+
+    void setPlaceholder(String placeholder) {
+        this.placeholder = placeholder;
+        repaint();
     }
 
     void setHighlighted(boolean highlighted) {
@@ -50,6 +56,15 @@ final class RoundedTextField extends JTextField {
     @Override protected void paintComponent(Graphics graphics) {
         if (embeddedInPill) {
             super.paintComponent(graphics);
+            if (getText().isEmpty() && !placeholder.isEmpty()) {
+                Graphics hint = graphics.create();
+                hint.setColor(new java.awt.Color(0x666666));
+                hint.setFont(getFont());
+                var metrics = hint.getFontMetrics();
+                hint.drawString(placeholder, getInsets().left,
+                        (getHeight() - metrics.getHeight()) / 2 + metrics.getAscent());
+                hint.dispose();
+            }
             return;
         }
         Graphics2D g = (Graphics2D) graphics.create();

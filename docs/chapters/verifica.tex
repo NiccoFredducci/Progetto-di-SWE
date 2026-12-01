@@ -1,7 +1,7 @@
 \chapter{Verifica}
 
 \section{Test del modello e dei servizi}
-Il modello, i servizi e la persistenza sono verificati con ventitré test JUnit 5: otto casi sul dominio, otto casi applicativi e sette test d'integrazione SQLite. I metodi hanno nomi descrittivi in italiano; le annotazioni \texttt{@DisplayName} forniscono una descrizione estesa negli ambienti compatibili. La prima tabella collega i test del dominio alle regole verificate:
+Il modello, i servizi, il controller e la persistenza sono verificati con trentatré test JUnit 5: otto casi sul dominio, otto casi sui servizi applicativi, otto casi di consultazione/controller e nove test d'integrazione SQLite. I metodi hanno nomi descrittivi in italiano; le annotazioni \texttt{@DisplayName} forniscono una descrizione estesa negli ambienti compatibili. La prima tabella collega i test del dominio alle regole verificate:
 
 \begin{center}
 \small
@@ -31,6 +31,7 @@ Autore con il solo nome & Foto e descrizione dell'autore possono essere assenti.
 
 Gli otto test del dominio sono stati superati senza errori o fallimenti. L'output della console resta quello riepilogativo standard di Maven/Surefire; i nomi dei metodi e i dettagli dei singoli casi sono disponibili nel codice e nei report generati, mentre questa tabella ne esplicita il collegamento alle regole di dominio.
 
+\clearpage
 \section{Test dei servizi applicativi}
 Gli otto test applicativi usano repository in memoria e verificano le operazioni orchestrate da \texttt{CatalogService}, inclusa la creazione e modifica del profilo con conservazione delle preferenze:
 \begin{center}
@@ -61,8 +62,41 @@ Nomi di sezione equivalenti & Il servizio rifiuta una seconda sezione che differ
 
 Gli otto test di dominio e gli otto test di servizi sono stati eseguiti con Maven e superati senza errori o fallimenti. L'output console conserva il riepilogo standard di Maven/Surefire; i casi sono nominati nel codice e collegati ai vincoli in queste tabelle.
 
+\clearpage
+\section{Test funzionali della consultazione}
+Gli otto test di \texttt{FilmCatalogControllerTest} usano il controller come surrogato dell'interfaccia, con repository in memoria. I casi UC-C01--04 sono verificati indipendentemente da Swing e SQLite; il caso strutturale sulla proiezione controlla anche le politiche parametrizzabili del framework.
+
+\begin{center}
+\small
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{|p{5.2cm}|p{9.4cm}|}
+\hline
+\textbf{Caso di test} & \textbf{Regola verificata} \\
+\hline
+Gruppi e titoli ordinati (UC-C01) & Due profili, due generi popolati, due vuoti, un film senza genere e film con più generi. Ordine dei gruppi e dei titoli, accento e maiuscole, assenza dei preferiti nell'altro profilo; i gruppi sintetici non hanno ID sezione. \\
+\hline
+Priorità di ricerca (UC-C02) & Query \texttt{SoLe}: match di titolo prima di autore e descrizione, ordine alfabetico a parità, film corrispondenti in ogni genere pertinente. Preferiti e gruppi senza risultati sono soppressi; query assente/blank ripristina la vista e query sconosciuta produce zero gruppi. \\
+\hline
+Accenti e Unicode (UC-C02) & La query accentata, decomposta o non accentata trova sia Caffe sia Caffè. \\
+\hline
+Termini e separatori (UC-C02) & \texttt{Zeta\ \ sole}, ordine inverso, spazio Unicode, trattino e accenti trovano Zeta sole; \texttt{lavventura} trova L'avventura. Un termine mancante esclude il risultato. \\
+\hline
+Ricerca combinata (UC-C02) & Tutti i termini possono essere distribuiti fra campi; un match completo nel titolo precede quello nella descrizione e quello combinato. \\
+\hline
+Eliminazione genere (UC-C04) & Dissocia i media di un genere popolato e rimuove un genere vuoto. I preferiti, gli altri generi e i film senza genere residuo sono preservati; l'ID rimosso non è accettato, il nome è riutilizzabile. \\
+\hline
+Preferenze personali (UC-C03) & Aggiunta e rimozione di film e autore preferiti si riflettono nel profilo e nella vista, senza modificare quelle dell'altro profilo o il catalogo condiviso. \\
+\hline
+Proiezione parametrizzabile & Comparatore inverso e predicato sull'autore dimostrano che il servizio accetta criteri diversi da quelli del controller; anche con zero corrispondenze mantiene le sezioni. La lista è immutabile. \\
+\hline
+\end{tabular}
+\end{center}
+
+Gli otto casi sono stati superati. Il test di controllo del catalogo filtrato confronta gli elementi risultanti, non il testo stampato dalla GUI.
+
+\clearpage
 \section{Test d'integrazione della persistenza}
-I sette test d'integrazione usano file SQLite temporanei e gli adapter Hibernate insieme a \texttt{CatalogService}. Verificano i seguenti comportamenti:
+I nove test d'integrazione usano file SQLite temporanei e gli adapter Hibernate insieme a \texttt{CatalogService}. Verificano i seguenti comportamenti:
 
 \begin{center}
 \small
@@ -85,10 +119,14 @@ Migrazione della cardinalità autore-media & L'aggiornamento da una colonna auto
 \hline
 Cancellazione del profilo & Dopo la riapertura restano media, autore, sezione e preferenze degli altri profili; il profilo cancellato non ricompare. \\
 \hline
+Consultazione e preferenze dopo riapertura (UC-C01--03) & Dopo la chiusura del database il controller ricostruisce gruppi, ordine di ricerca e preferenze distinte. La rimozione delle preferenze resta persistente dopo una seconda riapertura e il catalogo è invariato. \\
+\hline
+Eliminazione di una sezione (UC-C04) & Dopo riapertura restano entrambi i media, autore, preferenze e il genere non rimosso. I collegamenti al genere eliminato non ricompaiono; il media senza associazioni residue è nel gruppo Senza genere. \\
+\hline
 \end{tabular}
 \end{center}
 
-La suite completa è stata eseguita con \texttt{mvn -o clean test}: ventitré test superati, nessun errore o fallimento.
+La suite completa è stata eseguita con \texttt{mvn -o clean test}: trentatré test superati, nessun errore o fallimento.
 
 \clearpage
 \section{Verifica funzionale dell'interfaccia}
@@ -113,7 +151,33 @@ Creazione di un genere & Il nome vuoto o equivalente genera un messaggio rosso i
 \hline
 Riattivazione della tastiera & Spostato il mouse sullo sfondo, il primo Invio, Tab o freccia ripristina la selezione precedente; il secondo attiva o sposta il controllo. Nel campo Nome il primo carattere ripristina il focus; il secondo viene inserito. Dopo la chiusura dell'overlay, Tab riprende la navigazione nel catalogo. \\
 \hline
-Navigazione e disposizione & Le schede dimostrative film/autore e la vista Autori sono raggiungibili. I controlli di supporto mantengono le dimensioni al cambio di evidenziazione; i form film/autore allineano campi e immagine in alto, e le foto dei profili sono circolari. \\
+Navigazione e disposizione & I controlli mantengono le dimensioni al cambio di evidenziazione e le foto dei profili sono circolari. Il menu del profilo e la griglia Autori sono raggiungibili. \\
+\hline
+\end{tabular}
+\end{center}
+
+\clearpage
+\section{Verifica grafica della consultazione}
+Il profilo Maven \texttt{catalog-demo} avvia la medesima interfaccia e gli stessi servizi con un nuovo SQLite isolato, popolato con due profili, nove film, cinque autori e cinque generi di esempio. Le locandine comprendono un'immagine orizzontale sintetica e immagini mancanti; i percorsi video sono fittizi. Il catalogo dell'utente non viene aperto dalla demo.
+
+\begin{center}
+\small
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{|p{5.2cm}|p{8.8cm}|}
+\hline
+\textbf{Caso di prova} & \textbf{Esito osservato} \\
+\hline
+Consultazione per profilo (UC-C01) & Ada vede Preferiti con Zeta sole; Bruno vede gli stessi generi e film senza il gruppo Preferiti. I generi vuoti Animazione e Western sono in fondo, dopo Senza genere. Un genere appena creato compare nell'ordine previsto. \\
+\hline
+Ricerca e ripristino (UC-C02) & Sole ordina Dramma come Asole, Zeta sole, Brina, Cielo, Alba. Due spazi in Zeta sole e Sólé, ZÉTA trovano Zeta sole; i comandi meno scompaiono durante la ricerca. La X ripristina la vista dall'inizio. \\
+\hline
+Locandine e scorrimento (UC-C01) & Locandine e segnaposti riempiono la scheda. Trascinando Dramma si raggiunge il titolo lungo senza aprire il dettaglio. La rotella dai margini scorre verticalmente, con sfumature ai bordi e senza barre visibili. \\
+\hline
+Dettagli e preferenze (UC-C03) & Il dettaglio mostra titolo, autore, generi, descrizione e locandina; i cuori di film e autore cambiano stato. Al ritorno la ricerca resta attiva e i preferiti riflettono il profilo aggiornato. La griglia autori mostra quattro schede per riga; la modifica del cuore non sposta l'avatar. \\
+\hline
+Navigazione da tastiera & Su/giù passano tra gruppi; premendo giù da Dramma si raggiunge Asole in Fantascienza, portato in vista. Invio apre i dettagli ed Esc ritorna al film selezionato. \\
+\hline
+Eliminazione di un genere (UC-C04) & Annullando la conferma di Avventura il genere rimane. Confermando Dramma, il genere scompare, i film restano classificati negli altri generi o in Senza genere. \\
 \hline
 \end{tabular}
 \end{center}

@@ -1,7 +1,7 @@
 \chapter{Requisiti e modello funzionale}
 
 \section{Confine e attore}
-Il sistema è un'applicazione locale usata da persone che operano sul catalogo attraverso un profilo. Il profilo individua preferenze personali; media, sezioni e autori appartengono invece a un catalogo condiviso. L'incremento descritto realizza il modello e i servizi del catalogo e fornisce i flussi grafici di selezione, creazione, modifica ed eliminazione dei profili. La shell del catalogo permette inoltre la creazione di una sezione vuota; le viste di consultazione e gli altri flussi di gestione dei contenuti non sono ancora realizzati.
+Il sistema è un'applicazione locale usata da persone che operano sul catalogo attraverso un profilo. Il profilo individua preferenze personali; media, sezioni e autori appartengono invece a un catalogo condiviso. Il sistema fornisce i flussi di selezione, creazione, modifica ed eliminazione dei profili, la creazione e cancellazione di sezioni, la consultazione del catalogo, la ricerca di film e la gestione delle preferenze personali.
 
 \section{Regole del dominio affrontate}
 Il modello generico considera quattro entità:
@@ -18,3 +18,17 @@ I nomi delle sezioni sono univoci nel catalogo: le differenze di maiuscole e min
 
 \section{Istanza per film}
 Nel dominio applicativo, un film è un media, un genere è una sezione e l'autore di film è un autore/contributore. Un film può appartenere a più generi o a nessuno. Questa relazione usa la terminologia generica nel modello e quella specifica del catalogo solo quando descrive l'istanza.
+
+\section{Consultazione e ricerca}
+Il catalogo presenta, in sequenza: i film preferiti dal profilo attivo, se esistenti; i generi popolati in ordine alfabetico; i film senza genere, se esistenti; i generi vuoti in ordine alfabetico. I film di ogni gruppo sono ordinati per titolo; un film appartenente a più generi compare in ognuno. I gruppi Preferiti e Senza genere non sono sezioni persistenti. La locandina ha rapporto verticale 3:4; se l'immagine manca o non è leggibile, il titolo compare centrato su un segnaposto di colore saturo.
+
+La ricerca seleziona i film nella stessa vista richiedendo una corrispondenza anche parziale di tutti i termini, indipendentemente da ordine, maiuscole, accenti, spazi ridondanti e punteggiatura. Cerca titolo, nome autore e descrizione, non il genere. All'interno di ogni gruppo la priorità è: corrispondenza completa nel titolo, nell'autore, nella descrizione e, infine, corrispondenza distribuita fra campi. A parità vale l'ordine alfabetico italiano. Durante la ricerca Preferiti, i gruppi privi di risultati e i comandi di eliminazione sono omessi. L'equivalenza di ricerca è distinta dall'unicità dei nomi delle sezioni.
+
+\subsection{Casi d'uso significativi della consultazione}
+\paragraph{UC-C01 -- Consultare il catalogo.} Attore: utente. Obiettivo: esplorare film e preferenze. Precondizione: profilo esistente e attivo. Flusso normale: il sistema legge entità e relazioni, mostra i gruppi ordinati; l'utente scorre le righe e seleziona un film per consultarne i dati. Alternative: i gruppi sintetici vuoti sono omessi; se manca l'immagine compare un segnaposto. Postcondizione: il catalogo è invariato.
+
+\paragraph{UC-C02 -- Cercare film.} Attore: utente. Obiettivo: individuare opere corrispondenti a un testo. Precondizione: catalogo aperto. Flusso normale: l'utente immette la query; il sistema seleziona e ordina i risultati secondo le regole sopra. Alternative: nessun risultato genera un messaggio; testo vuoto o X ripristinano la vista. Postcondizione: nessuna modifica persistente.
+
+\paragraph{UC-C03 -- Modificare le preferenze personali.} Attore: utente con profilo attivo. Obiettivo: aggiungere o rimuovere un film o autore dai preferiti. Precondizione: contenuto esistente e cuore raggiungibile. Flusso normale: l'utente attiva il cuore; il sistema salva la modifica e aggiorna cuore e gruppo Preferiti. Alternativa: se la scrittura fallisce, lo stato non cambia e viene segnalato l'errore. Postcondizione: cambiano solo le preferenze del profilo attivo.
+
+\paragraph{UC-C04 -- Eliminare un genere.} Attore primario: utente con profilo attivo. Precondizione: il genere esiste e la ricerca non è attiva. Flusso normale: l'utente seleziona il comando meno accanto al genere e conferma; il sistema dissocia tutti i film e rimuove la sezione. Flusso alternativo: annullando la conferma il catalogo resta invariato; in caso di errore di scrittura viene segnalato il problema. Postcondizione: il genere non esiste più, i film e le loro altre associazioni e preferenze sono conservati. I film senza sezioni residue compaiono nel gruppo Senza genere. I gruppi sintetici non sono eliminabili.

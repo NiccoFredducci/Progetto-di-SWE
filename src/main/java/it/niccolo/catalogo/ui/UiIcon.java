@@ -11,7 +11,7 @@ import javax.swing.Icon;
 
 /** Small vector icons: their appearance does not depend on installed font glyphs. */
 final class UiIcon implements Icon {
-    enum Shape { BACK, PROFILE, SEARCH, CLAPPER, DIRECTOR }
+    enum Shape { BACK, PROFILE, SEARCH, CLAPPER, DIRECTOR, CLOSE, HEART, HEART_FILLED, EDIT, PLAY, MINUS }
 
     private final Shape shape;
     private final int size;
@@ -29,6 +29,11 @@ final class UiIcon implements Icon {
     static UiIcon search(Color color) { return new UiIcon(Shape.SEARCH, 22, color); }
     static UiIcon clapper() { return new UiIcon(Shape.CLAPPER, 26, UiTheme.HONEYDEW); }
     static UiIcon director() { return new UiIcon(Shape.DIRECTOR, 24, UiTheme.HONEYDEW); }
+    static UiIcon close(Color color) { return new UiIcon(Shape.CLOSE, 18, color); }
+    static UiIcon heart(boolean filled) { return new UiIcon(filled ? Shape.HEART_FILLED : Shape.HEART, 22, UiTheme.HONEYDEW); }
+    static UiIcon edit() { return new UiIcon(Shape.EDIT, 20, UiTheme.HONEYDEW); }
+    static UiIcon play() { return new UiIcon(Shape.PLAY, 22, UiTheme.HONEYDEW); }
+    static UiIcon minus() { return new UiIcon(Shape.MINUS, 18, UiTheme.HONEYDEW); }
 
     @Override public int getIconWidth() { return size; }
     @Override public int getIconHeight() { return size; }
@@ -41,6 +46,30 @@ final class UiIcon implements Icon {
         g.setColor(color);
         g.setStroke(new BasicStroke(Math.max(1.6f, size / 11f), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
         switch (shape) {
+            case MINUS -> g.drawLine(4, size / 2, size - 4, size / 2);
+            case PLAY -> g.fillPolygon(new int[]{6, 6, size - 3}, new int[]{3, size - 3, size / 2}, 3);
+            case CLOSE -> {
+                g.drawLine(4, 4, size - 4, size - 4);
+                g.drawLine(size - 4, 4, 4, size - 4);
+            }
+            case HEART, HEART_FILLED -> {
+                java.awt.geom.Path2D heart = new java.awt.geom.Path2D.Double();
+                heart.moveTo(size / 2.0, size - 3);
+                heart.curveTo(-4, size / 2.0, 3, -3, size / 2.0, 6);
+                heart.curveTo(size - 3, -3, size + 4, size / 2.0, size / 2.0, size - 3);
+                if (shape == Shape.HEART_FILLED) g.fill(heart); else g.draw(heart);
+            }
+            case EDIT -> {
+                java.awt.geom.Path2D pencil = new java.awt.geom.Path2D.Double();
+                pencil.moveTo(3, size - 3);
+                pencil.lineTo(5, size - 9);
+                pencil.lineTo(size - 7, 2);
+                pencil.lineTo(size - 2, 7);
+                pencil.lineTo(9, size - 5);
+                pencil.closePath();
+                g.draw(pencil);
+                g.drawLine(size - 10, 5, size - 5, 10);
+            }
             case BACK -> {
                 g.drawLine(size - 3, size / 2, 4, size / 2);
                 g.drawLine(4, size / 2, size / 2, 4);

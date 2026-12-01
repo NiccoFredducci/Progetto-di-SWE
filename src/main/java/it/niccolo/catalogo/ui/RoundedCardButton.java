@@ -7,6 +7,7 @@ import javax.swing.JButton;
 
 final class RoundedCardButton extends JButton {
     private boolean highlighted;
+    private javax.swing.Icon fullBleedIcon;
 
     RoundedCardButton() {
         setOpaque(false);
@@ -20,11 +21,24 @@ final class RoundedCardButton extends JButton {
         if (this.highlighted == highlighted) return;
         this.highlighted = highlighted;
         setBorder(new UiRoundedBorder(UiTheme.HONEYDEW, highlighted ? 3 : 1,
-                UiMetrics.CATALOG_CARD_CORNER_RADIUS, UiMetrics.CARD_PADDING_VERTICAL,
-                UiMetrics.CARD_PADDING_HORIZONTAL));
+                UiMetrics.CATALOG_CARD_CORNER_RADIUS, fullBleedIcon == null ? UiMetrics.CARD_PADDING_VERTICAL : 0,
+                fullBleedIcon == null ? UiMetrics.CARD_PADDING_HORIZONTAL : 0));
     }
 
+    void setFullBleedIcon(javax.swing.Icon icon) {
+        fullBleedIcon = icon;
+        setBorder(new UiRoundedBorder(UiTheme.HONEYDEW, highlighted ? 3 : 1,
+                UiMetrics.CATALOG_CARD_CORNER_RADIUS, 0, 0));
+        repaint();
+    }
+
+    boolean isFullBleed() { return fullBleedIcon != null; }
+
     @Override protected void paintComponent(Graphics graphics) {
+        if (fullBleedIcon != null) {
+            fullBleedIcon.paintIcon(this, graphics, 0, 0);
+            return;
+        }
         Graphics2D g = (Graphics2D) graphics.create();
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         int diameter = UiMetrics.CATALOG_CARD_CORNER_RADIUS * 2;

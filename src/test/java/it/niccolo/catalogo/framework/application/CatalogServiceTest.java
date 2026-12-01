@@ -177,10 +177,11 @@ class CatalogServiceTest {
     }
 
     private static final class TestContext {
-        private final InMemoryCatalogSectionRepository sectionRepository = new InMemoryCatalogSectionRepository();
+        private final InMemoryCatalogMediaRepository mediaRepository = new InMemoryCatalogMediaRepository();
+        private final InMemoryCatalogSectionRepository sectionRepository = new InMemoryCatalogSectionRepository(mediaRepository);
         private final CatalogService service = new CatalogService(
                 new InMemoryCatalogProfileRepository(),
-                new InMemoryCatalogMediaRepository(),
+                mediaRepository,
                 sectionRepository,
                 new InMemoryCatalogAuthorRepository());
 

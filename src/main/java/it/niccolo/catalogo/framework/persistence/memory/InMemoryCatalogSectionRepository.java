@@ -11,6 +11,11 @@ import java.util.UUID;
 
 public final class InMemoryCatalogSectionRepository implements CatalogSectionRepository {
     private final Map<UUID, CatalogSection> sections = new LinkedHashMap<>();
+    private final InMemoryCatalogMediaRepository media;
+
+    public InMemoryCatalogSectionRepository(InMemoryCatalogMediaRepository media) {
+        this.media = java.util.Objects.requireNonNull(media);
+    }
 
     @Override public Optional<CatalogSection> findById(UUID id) { return Optional.ofNullable(sections.get(id)); }
     @Override public List<CatalogSection> findAll() { return new ArrayList<>(sections.values()); }
@@ -18,4 +23,8 @@ public final class InMemoryCatalogSectionRepository implements CatalogSectionRep
         return sections.values().stream().anyMatch(section -> CatalogSection.namesEqual(section.name(), name));
     }
     @Override public void save(CatalogSection section) { sections.put(section.id(), section); }
+    @Override public void deleteById(UUID id) {
+        media.removeSection(id);
+        sections.remove(id);
+    }
 }

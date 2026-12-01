@@ -1,22 +1,21 @@
 package it.niccolo.catalogo.ui;
 
 import it.niccolo.catalogo.framework.application.CatalogService;
+import it.niccolo.catalogo.framework.application.CatalogOverview;
+import it.niccolo.catalogo.film.application.FilmCatalogController;
 import it.niccolo.catalogo.framework.domain.CatalogProfile;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
-import java.awt.Font;
-import java.awt.GridBagLayout;
 import java.util.Objects;
 import javax.swing.BorderFactory;
 import javax.swing.JFrame;
-import javax.swing.JLabel;
 import javax.swing.JMenuItem;
 import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
 import javax.swing.SwingConstants;
 import javax.swing.WindowConstants;
 
-/** Window and minimal navigation shell for the profile-focused phase. */
+/** Window coordinating profile management and the film catalog views. */
 public final class CatalogApplicationWindow extends JFrame {
     private static final String CHOOSER = "chooser";
     private static final String EDITOR = "editor";
@@ -25,12 +24,15 @@ public final class CatalogApplicationWindow extends JFrame {
     private static final String AUTHORS = "authors";
 
     private final CatalogService catalog;
+    private final FilmCatalogController films;
     private final JPanel pages = new JPanel(new java.awt.CardLayout());
     private CatalogProfile activeProfile;
+    private CatalogRowsPanel rows;
 
     public CatalogApplicationWindow(CatalogService catalog, Runnable onClose) {
         super("Catalogo multimediale");
         this.catalog = Objects.requireNonNull(catalog);
+        films = new FilmCatalogController(catalog);
         setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
         setMinimumSize(new Dimension(960, 650));
         setSize(1200, 800);
@@ -83,26 +85,32 @@ public final class CatalogApplicationWindow extends JFrame {
     }
 
     private void showCatalog() {
+        activeProfile = films.profile(activeProfile.id());
         pages.removeAll();
         pages.add(buildCatalogShell(), CATALOG);
         showCard(CATALOG);
     }
 
     private JPanel buildCatalogShell() {
-        JPanel screen = new JPanel(new BorderLayout(0, UiMetrics.PAGE_PADDING));
+        JPanel screen = new JPanel(new BorderLayout(0, Math.max(0, UiMetrics.PAGE_PADDING - UiMetrics.CATALOG_VERTICAL_FADE)));
         screen.setBackground(UiTheme.SPACE_INDIGO);
         screen.setBorder(BorderFactory.createEmptyBorder(UiMetrics.PAGE_MARGIN,
-                UiMetrics.PAGE_PADDING, UiMetrics.PAGE_MARGIN, UiMetrics.PAGE_PADDING));
+                0, UiMetrics.PAGE_MARGIN, 0));
 
         JPanel header = new JPanel(new BorderLayout(24, 0));
         header.setOpaque(false);
+        header.setBorder(BorderFactory.createEmptyBorder(0, UiMetrics.PAGE_PADDING, 0, UiMetrics.PAGE_PADDING));
         FlatButton profileButton = new FlatButton(activeProfile.name());
         profileButton.setIcon(UiIcon.profile());
         profileButton.setHorizontalAlignment(SwingConstants.LEFT);
         profileButton.addActionListener(event -> showProfileMenu(profileButton));
         header.add(profileButton, BorderLayout.WEST);
 
-        SearchBar search = new SearchBar("La ricerca sarà disponibile in una fase successiva");
+        rows = new CatalogRowsPanel(films, activeProfile.id(), (entry, opener) -> showFilmDetails(screen, entry, opener));
+        SearchBar search = new SearchBar("Cerca film", query -> {
+            rows.search(query);
+            UiKeyboardNavigation.refreshControls(screen);
+        });
         header.add(search, BorderLayout.CENTER);
 
         FlatButton actions = new FlatButton("Aggiungi");
@@ -112,28 +120,16 @@ public final class CatalogApplicationWindow extends JFrame {
         header.add(actions, BorderLayout.EAST);
         screen.add(header, BorderLayout.NORTH);
 
-        JPanel center = new JPanel(new GridBagLayout());
-        center.setOpaque(false);
-        JLabel message = new JLabel("Catalogo condiviso", SwingConstants.CENTER);
-        message.setForeground(UiTheme.HONEYDEW);
-        message.setFont(UiTheme.font(25, Font.PLAIN));
-        message.setBorder(BorderFactory.createEmptyBorder(0, 0, 12, 0));
-        JPanel notice = new JPanel(new java.awt.GridLayout(2, 1, 0, 8));
-        notice.setOpaque(false);
-        notice.add(message);
-        JLabel details = new JLabel("La selezione e la gestione dei profili sono attive. "
-                + "La consultazione del catalogo arriverà in una fase successiva.", SwingConstants.CENTER);
-        details.setForeground(UiTheme.HONEYDEW);
-        details.setFont(UiTheme.font(15, Font.PLAIN));
-        notice.add(details);
-        center.add(notice);
-        screen.add(center, BorderLayout.CENTER);
+        CatalogRowsPanel contentRows = rows;
+        screen.add(contentRows, BorderLayout.CENTER);
+        screen.addMouseWheelListener(contentRows::scrollVertical);
 
         FlatButton authors = new FlatButton("Autori");
         authors.setIcon(UiIcon.director());
         authors.addActionListener(event -> showAuthors());
         JPanel footer = new JPanel(new BorderLayout());
         footer.setOpaque(false);
+        footer.setBorder(BorderFactory.createEmptyBorder(0, UiMetrics.PAGE_PADDING, 0, UiMetrics.PAGE_PADDING));
         footer.add(authors, BorderLayout.EAST);
         screen.add(footer, BorderLayout.SOUTH);
         UiKeyboardNavigation.install(screen);
@@ -180,6 +176,8 @@ public final class CatalogApplicationWindow extends JFrame {
         SectionCreationOverlay overlay = new SectionCreationOverlay(catalog, () -> {
             javax.swing.JComponent dismissed = (javax.swing.JComponent) root.getGlassPane();
             dismissed.setVisible(false);
+            rows.reload();
+            UiKeyboardNavigation.refreshControls(screen);
             UiKeyboardNavigation.resumeAfterOverlay(screen, anchor, dismissed);
             root.setGlassPane(previousGlassPane);
             pages.revalidate();
@@ -191,9 +189,37 @@ public final class CatalogApplicationWindow extends JFrame {
         overlay.repaint();
     }
 
+    private void showFilmDetails(JPanel screen, CatalogOverview.Entry entry, RoundedCardButton opener) {
+        javax.swing.JRootPane root = getRootPane();
+        java.awt.Component previous = root.getGlassPane();
+        CatalogProfile original = films.profile(activeProfile.id());
+        FilmDetailsOverlay overlay = new FilmDetailsOverlay(films, activeProfile.id(), entry, () -> {
+            javax.swing.JComponent dismissed = (javax.swing.JComponent) root.getGlassPane();
+            dismissed.setVisible(false);
+            activeProfile = films.profile(activeProfile.id());
+            javax.swing.JComponent restored = opener;
+            if (!original.preferredMediaIds().equals(activeProfile.preferredMediaIds())) {
+                rows.reload();
+                UiKeyboardNavigation.refreshControls(screen);
+                restored = rows.replacementFor(opener, entry.media().id());
+                if (restored == null) restored = (javax.swing.JComponent) screen.getFocusTraversalPolicy().getDefaultComponent(screen);
+            }
+            UiKeyboardNavigation.resumeAfterOverlay(screen, restored, dismissed);
+            root.setGlassPane(previous);
+            screen.revalidate();
+            screen.repaint();
+        });
+        root.setGlassPane(overlay);
+        overlay.setVisible(true);
+        overlay.revalidate();
+        overlay.repaint();
+        java.awt.Component initial = overlay.getFocusTraversalPolicy().getDefaultComponent(overlay);
+        javax.swing.SwingUtilities.invokeLater(initial::requestFocusInWindow);
+    }
+
     private void showAuthors() {
         pages.removeAll();
-        pages.add(new AuthorsGridPanel(catalog, this::showCatalog), AUTHORS);
+        pages.add(new AuthorsGridPanel(films, activeProfile.id(), this::showCatalog), AUTHORS);
         showCard(AUTHORS);
     }
 

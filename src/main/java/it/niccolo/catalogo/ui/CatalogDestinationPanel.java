@@ -1,6 +1,6 @@
 package it.niccolo.catalogo.ui;
 
-import it.niccolo.catalogo.framework.application.CatalogService;
+import it.niccolo.catalogo.film.application.FilmCatalogController;
 import it.niccolo.catalogo.framework.domain.CatalogAuthor;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
@@ -9,6 +9,7 @@ import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
 import java.util.List;
+import java.util.UUID;
 import javax.swing.BorderFactory;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -36,6 +37,7 @@ final class CatalogDestinationPanel extends JPanel {
         title.setForeground(UiTheme.HONEYDEW);
         title.setFont(UiTheme.font(24, Font.PLAIN));
         top.add(title, BorderLayout.CENTER);
+        top.add(javax.swing.Box.createRigidArea(new Dimension(backButton.getPreferredSize().width, 0)), BorderLayout.EAST);
         add(top, BorderLayout.NORTH);
 
         String[] rows = fields(page);
@@ -185,7 +187,7 @@ final class PosterPlaceholder extends JPanel {
 
 /** Four-column author overview reachable from the catalog navigation shell. */
 final class AuthorsGridPanel extends JPanel {
-    AuthorsGridPanel(CatalogService catalog, Runnable back) {
+    AuthorsGridPanel(FilmCatalogController controller, UUID profileId, Runnable back) {
         setLayout(new BorderLayout(UiMetrics.PAGE_PADDING, UiMetrics.PAGE_PADDING));
         setBackground(UiTheme.SPACE_INDIGO);
         setBorder(BorderFactory.createEmptyBorder(UiMetrics.PAGE_MARGIN,
@@ -202,9 +204,11 @@ final class AuthorsGridPanel extends JPanel {
         title.setForeground(UiTheme.HONEYDEW);
         title.setFont(UiTheme.font(24, Font.PLAIN));
         top.add(title, BorderLayout.CENTER);
+        top.add(javax.swing.Box.createRigidArea(new Dimension(backButton.getPreferredSize().width, 0)), BorderLayout.EAST);
         add(top, BorderLayout.NORTH);
 
-        List<CatalogAuthor> authors = catalog.authors();
+        List<CatalogAuthor> authors = controller.authors();
+        var favorites = controller.profile(profileId).preferredAuthorIds();
         if (authors.isEmpty()) {
             JLabel empty = new JLabel("Non ci sono ancora autori nel catalogo.", SwingConstants.CENTER);
             empty.setForeground(UiTheme.HONEYDEW);
@@ -220,7 +224,9 @@ final class AuthorsGridPanel extends JPanel {
                 c.insets = new Insets(UiMetrics.BUTTON_MARGIN, UiMetrics.BUTTON_MARGIN,
                         UiMetrics.BUTTON_MARGIN, UiMetrics.BUTTON_MARGIN);
                 c.anchor = GridBagConstraints.NORTHWEST;
-                grid.add(authorCard(authors.get(i)), c);
+                CatalogAuthor author = authors.get(i);
+                grid.add(authorCard(author, favorites.contains(author.id()), selected ->
+                        controller.setAuthorFavorite(profileId, author.id(), selected)), c);
             }
             JScrollPane scroll = new JScrollPane(grid);
             scroll.setBorder(BorderFactory.createEmptyBorder());
@@ -231,14 +237,18 @@ final class AuthorsGridPanel extends JPanel {
         UiKeyboardNavigation.install(this);
     }
 
-    private static JPanel authorCard(CatalogAuthor author) {
+    private static JPanel authorCard(CatalogAuthor author, boolean favorite,
+                                    java.util.function.Consumer<Boolean> saveFavorite) {
         JPanel card = new RoundedCardPanel(UiMetrics.CATALOG_CARD_CORNER_RADIUS);
         card.setPreferredSize(new Dimension(UiMetrics.CATALOG_CARD_WIDTH, UiMetrics.CATALOG_CARD_HEIGHT));
         card.setMinimumSize(new Dimension(UiMetrics.CATALOG_CARD_WIDTH, UiMetrics.CATALOG_CARD_HEIGHT));
-        card.setLayout(new java.awt.GridBagLayout());
-        JPanel content = new JPanel();
-        content.setOpaque(false);
-        content.setLayout(new javax.swing.BoxLayout(content, javax.swing.BoxLayout.Y_AXIS));
+        card.setLayout(new BorderLayout());
+        card.setBorder(BorderFactory.createEmptyBorder(UiMetrics.BUTTON_MARGIN, UiMetrics.BUTTON_MARGIN,
+                UiMetrics.BUTTON_MARGIN, UiMetrics.BUTTON_MARGIN));
+        JPanel top = new JPanel(new BorderLayout());
+        top.setOpaque(false);
+        top.add(FilmDetailsOverlay.favoriteButton("autore " + author.name(), favorite, saveFavorite), BorderLayout.EAST);
+        card.add(top, BorderLayout.NORTH);
         AvatarView avatar = new AvatarView(firstInitial(author.name()),
                 UiTheme.colorFromHex(UiTheme.fallbackAvatarColor(author.id().toString()), UiTheme.DUSK_BLUE),
                 author.photoPath(), 100);
@@ -247,16 +257,19 @@ final class AuthorsGridPanel extends JPanel {
         name.setForeground(UiTheme.HONEYDEW);
         name.setFont(UiTheme.font(15, Font.PLAIN));
         name.setAlignmentX(CENTER_ALIGNMENT);
-        content.add(avatar);
-        content.add(javax.swing.Box.createVerticalStrut(10));
-        content.add(name);
-        GridBagConstraints c = new GridBagConstraints();
-        c.gridx = 0;
-        c.gridy = 0;
-        c.weightx = 1;
-        c.weighty = 1;
-        c.anchor = GridBagConstraints.CENTER;
-        card.add(content, c);
+        JPanel portrait = new JPanel(new GridBagLayout());
+        portrait.setOpaque(false);
+        portrait.add(avatar);
+        card.add(portrait, BorderLayout.CENTER);
+        JPanel bottom = new JPanel(new BorderLayout());
+        bottom.setOpaque(false);
+        name.setToolTipText(author.name());
+        bottom.add(name, BorderLayout.CENTER);
+        FlatButton edit = FlatButton.circle(UiIcon.edit());
+        edit.setEnabled(false);
+        edit.setToolTipText("La modifica sarà disponibile nella gestione degli autori.");
+        bottom.add(edit, BorderLayout.EAST);
+        card.add(bottom, BorderLayout.SOUTH);
         return card;
     }
 

@@ -9,6 +9,12 @@ import it.niccolo.catalogo.framework.domain.CatalogMedia;
 import it.niccolo.catalogo.framework.domain.CatalogProfile;
 import it.niccolo.catalogo.framework.domain.CatalogSection;
 import java.util.List;
+import java.util.Comparator;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Optional;
+import java.util.function.Predicate;
 import java.util.Objects;
 import java.nio.file.Path;
 import java.util.UUID;
@@ -69,6 +75,11 @@ public final class CatalogService {
         return section;
     }
 
+    public void deleteSection(UUID sectionId) {
+        requireSection(sectionId);
+        sections.deleteById(sectionId);
+    }
+
     /** Adds a media entry only when all optional references that are present exist. */
     public CatalogMedia addMedia(CatalogMedia catalogMedia) {
         Objects.requireNonNull(catalogMedia, "catalogMedia must not be null");
@@ -127,6 +138,7 @@ public final class CatalogService {
     }
 
     public List<CatalogProfile> profiles() { return List.copyOf(profiles.findAll()); }
+    public CatalogProfile profile(UUID profileId) { return requireProfile(profileId); }
     public List<CatalogMedia> media() { return List.copyOf(media.findAll()); }
     public List<CatalogSection> sections() { return List.copyOf(sections.findAll()); }
     public List<CatalogAuthor> authors() { return List.copyOf(authors.findAll()); }
@@ -137,6 +149,41 @@ public final class CatalogService {
     public List<CatalogMedia> mediaBySection(UUID sectionId) {
         requireSection(sectionId);
         return List.copyOf(media.findBySectionId(sectionId));
+    }
+
+    /** Resolves catalog associations, groups matching media and preserves empty sections.
+     * The caller supplies ordering and selection policies; display of groups is not a domain rule.
+     */
+    public CatalogOverview browse(UUID profileId, Comparator<String> textOrder,
+                                  Predicate<CatalogOverview.Entry> matches) {
+        CatalogProfile profile = requireProfile(profileId);
+        Objects.requireNonNull(textOrder);
+        Objects.requireNonNull(matches);
+        List<CatalogSection> orderedSections = sections().stream()
+                .sorted(Comparator.comparing(CatalogSection::name, textOrder)
+                        .thenComparing(CatalogSection::id)).toList();
+        Map<UUID, CatalogAuthor> byAuthor = new HashMap<>();
+        authors().forEach(author -> byAuthor.put(author.id(), author));
+        Map<UUID, List<CatalogOverview.Entry>> bySection = new HashMap<>();
+        orderedSections.forEach(section -> bySection.put(section.id(), new ArrayList<>()));
+        List<CatalogOverview.Entry> favorites = new ArrayList<>();
+        List<CatalogOverview.Entry> unsectioned = new ArrayList<>();
+        for (CatalogMedia item : media().stream()
+                .sorted(Comparator.comparing(CatalogMedia::title, textOrder)
+                        .thenComparing(CatalogMedia::id)).toList()) {
+            List<CatalogSection> memberships = orderedSections.stream()
+                    .filter(section -> item.sectionIds().contains(section.id())).toList();
+            CatalogOverview.Entry entry = new CatalogOverview.Entry(item,
+                    item.authorId().map(byAuthor::get), memberships);
+            if (!matches.test(entry)) continue;
+            if (profile.preferredMediaIds().contains(item.id())) favorites.add(entry);
+            if (memberships.isEmpty()) unsectioned.add(entry);
+            memberships.forEach(section -> bySection.get(section.id()).add(entry));
+        }
+        List<CatalogOverview.Group> groups = orderedSections.stream()
+                .map(section -> new CatalogOverview.Group(section, bySection.get(section.id())))
+                .toList();
+        return new CatalogOverview(profile, favorites, groups, unsectioned);
     }
 
     private CatalogProfile requireProfile(UUID id) {

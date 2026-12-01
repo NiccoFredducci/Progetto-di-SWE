@@ -1,0 +1,84 @@
+package it.niccolo.catalogo.film.application;
+
+import it.niccolo.catalogo.framework.application.CatalogOverview;
+import it.niccolo.catalogo.framework.application.CatalogService;
+import it.niccolo.catalogo.framework.domain.CatalogAuthor;
+import it.niccolo.catalogo.framework.domain.CatalogProfile;
+import java.text.Collator;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Locale;
+import java.util.UUID;
+import java.util.function.Predicate;
+
+/** Presentation-independent controller for the film specialization. */
+public final class FilmCatalogController {
+    private final CatalogService catalog;
+
+    public FilmCatalogController(CatalogService catalog) { this.catalog = catalog; }
+
+    /** A null section ID identifies a synthetic group, not a catalog section. */
+    public record Row(String name, UUID sectionId, List<CatalogOverview.Entry> films) {
+        public Row { films = List.copyOf(films); }
+    }
+
+    public List<Row> rows(UUID profileId, String query) {
+        FilmSearchQuery search = new FilmSearchQuery(query);
+        boolean searching = !search.isEmpty();
+        List<Row> rows = rows(profileId, entry -> !searching || search.rank(entry) < FilmSearchQuery.NO_MATCH, searching);
+        if (!searching) return rows;
+        // The framework has already sorted by title; stable sorting preserves that
+        // order for equal ranks without changing the order of the genre groups.
+        return rows.stream().map(row -> new Row(row.name(), row.sectionId(), row.films().stream()
+                .sorted(Comparator.comparingInt(search::rank)).toList())).toList();
+    }
+
+    public static boolean isSearching(String query) { return !new FilmSearchQuery(query).isEmpty(); }
+
+    /** Search presentation suppresses favorites and sections without matching media. */
+    private List<Row> rows(UUID profileId, Predicate<CatalogOverview.Entry> matches, boolean searching) {
+        CatalogOverview overview = catalog.browse(profileId, alphabeticalOrder(), matches);
+        List<Row> rows = new ArrayList<>();
+        if (!searching && !overview.favorites().isEmpty()) {
+            rows.add(new Row("Preferiti", null, overview.favorites()));
+        }
+        overview.groups().stream().filter(group -> !group.entries().isEmpty())
+                .forEach(group -> rows.add(new Row(group.section().name(), group.section().id(), group.entries())));
+        if (!overview.unsectioned().isEmpty()) {
+            rows.add(new Row("Senza genere", null, overview.unsectioned()));
+        }
+        if (!searching) {
+            overview.groups().stream().filter(group -> group.entries().isEmpty())
+                    .forEach(group -> rows.add(new Row(group.section().name(), group.section().id(), group.entries())));
+        }
+        return List.copyOf(rows);
+    }
+
+    public void deleteSection(UUID sectionId) { catalog.deleteSection(sectionId); }
+
+    public List<CatalogAuthor> authors() {
+        return catalog.authors().stream()
+                .sorted(Comparator.comparing(CatalogAuthor::name, alphabeticalOrder())
+                        .thenComparing(CatalogAuthor::id)).toList();
+    }
+
+    public CatalogProfile profile(UUID profileId) {
+        return catalog.profile(profileId);
+    }
+
+    public CatalogProfile setFilmFavorite(UUID profileId, UUID mediaId, boolean favorite) {
+        return favorite ? catalog.preferMedia(profileId, mediaId) : catalog.unpreferMedia(profileId, mediaId);
+    }
+
+    public CatalogProfile setAuthorFavorite(UUID profileId, UUID authorId, boolean favorite) {
+        return favorite ? catalog.preferAuthor(profileId, authorId) : catalog.unpreferAuthor(profileId, authorId);
+    }
+
+    static Comparator<String> alphabeticalOrder() {
+        Collator collator = Collator.getInstance(Locale.ITALIAN);
+        collator.setStrength(Collator.SECONDARY);
+        collator.setDecomposition(Collator.CANONICAL_DECOMPOSITION);
+        return collator::compare;
+    }
+}
