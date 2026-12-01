@@ -16,6 +16,8 @@ public class AuthorEntity {
     public String photoPath;
     @Column(length = 4000)
     public String description;
+    @Column(name = "avatar_color", length = 7)
+    public String avatarColorHex;
 
     public AuthorEntity() { }
 }

@@ -38,3 +38,36 @@ L'overlay per aggiungere un genere delega la creazione a \texttt{CatalogService}
 \texttt{UiKeyboardNavigation} definisce un ordine ciclico dei controlli per Tab e associa le frecce alla navigazione fra pulsanti; i campi di testo mantengono le frecce per spostare il cursore. Il puntatore resta visibile in entrambe le modalità. Il listener AWT individua il componente alle coordinate effettive del puntatore nella finestra, anche se l'evento proviene dal componente appena lasciato o da un contenitore. Annulla l'evidenziazione sulle aree non interattive conservando l'ultimo controllo selezionato. Un \texttt{KeyEventDispatcher} ripristina la modalità tastiera. Se nessun controllo è evidenziato, la prima pressione non modificatrice rende nuovamente visibile la selezione dell'ultimo controllo senza eseguire il comando: vengono intercettati anche la ripetizione e gli eventi di carattere e di rilascio associati alla pressione. Se il controllo è già evidenziato dal mouse, il comando viene eseguito direttamente. I listener riconoscono anche i menu popup e rispettano l'overlay attivo; i dialoghi Swing di conferma e selezione file o colore mantengono il proprio focus. Alla chiusura dell'overlay, il pannello sottostante viene ripristinato e recupera il focus sul comando di apertura o sul controllo puntato, rispettando la modalità mouse o tastiera. Gli indicatori di selezione di pulsanti, schede, campi di testo e barra di ricerca usano bordi con ingombro costante e distinguono il focus Swing dall'evidenziazione dovuta al mouse. Quando cambia schermata, il primo controllo riceve il focus iniziale. I pulsanti mantengono la normale attivazione Swing tramite Invio o spazio.
 
 \texttt{LegacyProfileImporter} trasferisce una volta i record della vecchia tabella JDBC \texttt{users} nei profili del framework usando identificativi deterministici e una chiave di migrazione. L'importazione è ripetibile senza duplicare i profili e conserva la tabella sorgente. Prima di avviare Hibernate, \texttt{OptionalMediaAuthorMigration} controlla se un database precedente dichiara obbligatorio \texttt{author\_id}; se necessario, ricrea la tabella media con il riferimento facoltativo, copiando i record esistenti e preservando i collegamenti alle sezioni.
+
+\section{Gestione dei contenuti}
+Il servizio consente la creazione di sezioni con media esistenti e il salvataggio di autori con le opere associate. Gli adattatori ORM eseguono ciascuna operazione aggregata in una transazione; l'autore di un media rimane facoltativo e singolo. La modifica di un media conserva il suo UUID, evitando di perdere le preferenze personali. Il colore facoltativo dell'avatar autore è distinto dal riferimento alla fotografia. Il form condiviso di creazione e modifica usa gli stessi servizi; il campo a riga singola richiama il salvataggio anche con Invio.
+
+Il colore facoltativo della locandina viene persistito separatamente dal percorso, come quello dell\textquotesingle avatar. La specializzazione verifica il file video scelto mediante esistenza ed estensione, non mediante analisi del codec. Il selettore di film esistenti ricerca per titolo e mantiene gli UUID delle opere selezionate. Il menu dei generi permette selezioni multiple senza richiudersi; il riepilogo e i conteggi sono derivati dalle selezioni. Nei campi di ricerca del selettore Invio aggiunge il primo risultato, mentre nei campi nome e titolo richiama Salva.
+
+I menu di azione della navigazione sono sovrapposizioni a pillola verticale con icone vettoriali e descrizioni accessibili; il profilo attivo usa il medesimo avatar circolare della selezione. La disposizione sottostante non cambia.
+\section{Riproduzione integrata come comportamento della specializzazione}
+\texttt{FilmPlaybackSource.resolve} verifica che il percorso identifichi un file locale leggibile, riconosce le estensioni MP4/M4V e restituisce un URI assoluto. Tale controllo non appartiene al dominio perché altri cataloghi possono referenziare tipi di file diversi. La compatibilità effettiva del codec dipende da OpenJFX; la prova su Windows ha utilizzato MP4 con H.264 baseline e AAC. Il dialogo Swing contiene una superficie \texttt{JFXPanel} con \texttt{MediaView} e \texttt{MediaPlayer}. Le azioni e gli eventi del decoder sono coordinati tra Event Dispatch Thread Swing e JavaFX Application Thread mediante \texttt{Platform.runLater} e \texttt{SwingUtilities.invokeLater}. Alla chiusura viene invocato \texttt{dispose} sul player e viene rilasciata la scena; il runtime rimane disponibile per aprire un altro film fino alla chiusura dell'applicazione. Un errore non modifica il catalogo.
+
+\section{Estratti significativi}
+\subsection{Strategia di consultazione fornita dal client}
+\begin{verbatim}
+CatalogOverview overview = catalog.browse(profileId,
+        alphabeticalOrder(), matches);
+\end{verbatim}
+Il confronto testuale e la condizione di inclusione sono forniti dal controller film. La struttura di associazioni risolta dal servizio non dipende dalla lingua, dalla ricerca specifica o dalla scelta di visualizzare gruppi sintetici.
+\subsection{Transazione come confine di consistenza}
+\begin{verbatim}
+Transaction transaction = session.beginTransaction();
+try {
+    T result = operation.apply(session);
+    transaction.commit();
+    return result;
+} catch (RuntimeException exception) {
+    if (transaction.isActive()) transaction.rollback();
+    throw exception;
+}
+\end{verbatim}
+Il metodo \texttt{HibernateCatalogDatabase.write} concentra la gestione di commit e rollback. Le operazioni aggregate di associazione e cancellazione non richiedono che Swing conosca l'ordine delle scritture sulle tabelle di collegamento. Il repository agisce da adapter tra entità di dominio e ORM; gli adapter in memoria hanno le stesse porte e simulano la persistenza nei test applicativi.
+
+\section{Coerenza visiva e accessibilità}
+La palette centralizzata separa sfondo scuro, superficie e testo, con un accento chiaro per la selezione. Le sfumature verticali delle superfici sono contenute e non si sovrappongono alle locandine; il testo dei segnaposti sceglie bianco o nero in funzione della luminanza relativa. Il criterio di contrasto 4,5:1 per testi normali è un riferimento di leggibilità, verificato con test dei colori, non una certificazione complessiva di accessibilità. Riferimenti di progetto: \href{https://learn.microsoft.com/windows/apps/design/style/color}{Microsoft Fluent, gerarchia e accento cromatico}, \href{https://developer.apple.com/design/human-interface-guidelines/dark-mode}{Apple HIG, superfici di base e in primo piano} e \href{https://www.w3.org/WAI/WCAG21/Understanding/contrast-minimum.html}{W3C, contrasto minimo}. Le geometrie comuni e gli spazi riservati alle etichette variabili mantengono l'ingombro dei controlli durante l'interazione.

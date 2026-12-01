@@ -9,4 +9,5 @@ public interface CatalogAuthorRepository {
     Optional<CatalogAuthor> findById(UUID id);
     List<CatalogAuthor> findAll();
     void save(CatalogAuthor author);
+    void saveWithMedia(CatalogAuthor author, java.util.Set<UUID> mediaIds);
 }

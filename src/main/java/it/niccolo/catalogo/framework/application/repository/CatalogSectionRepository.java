@@ -10,6 +10,7 @@ public interface CatalogSectionRepository {
     List<CatalogSection> findAll();
     boolean existsByName(String name);
     void save(CatalogSection section);
+    void saveWithMedia(CatalogSection section, java.util.Set<UUID> mediaIds);
     /** Removes the section and its media associations, preserving all media. */
     void deleteById(UUID id);
 }

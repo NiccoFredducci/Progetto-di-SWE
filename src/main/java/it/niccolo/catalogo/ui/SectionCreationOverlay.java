@@ -25,6 +25,7 @@ final class SectionCreationOverlay extends JPanel {
     private final CatalogService catalog;
     private final Runnable dismissed;
     private final RoundedTextField name = new RoundedTextField("");
+    private FilmSelectionPanel films;
     private final JLabel error = new JLabel(" ", SwingConstants.LEFT);
 
     SectionCreationOverlay(CatalogService catalog, Runnable dismissed) {
@@ -46,17 +47,16 @@ final class SectionCreationOverlay extends JPanel {
         JPanel center = backgroundRegion(new GridBagLayout());
         JPanel form = new JPanel(new GridBagLayout());
         form.setOpaque(false);
-        form.setPreferredSize(new Dimension(620, 150));
-        form.addMouseListener(new MouseAdapter() {
-            @Override public void mousePressed(MouseEvent event) { close(); }
-        });
+        form.setPreferredSize(new Dimension(620, 260));
+        // Events within the form do not dismiss the overlay.
+        form.addMouseListener(new MouseAdapter() { });
         JLabel title = new JLabel("Nome del genere", SwingConstants.LEFT);
         title.setForeground(UiTheme.HONEYDEW);
         title.setFont(UiTheme.font(18, Font.PLAIN));
         name.setFont(UiTheme.font(18, Font.PLAIN));
         name.setBackground(UiTheme.HONEYDEW);
         name.setForeground(UiTheme.SPACE_INDIGO);
-        error.setForeground(new Color(255, 105, 105));
+        error.setForeground(UiTheme.ERROR_RED);
         error.setFont(UiTheme.font(14, Font.PLAIN));
         GridBagConstraints c = new GridBagConstraints();
         c.gridx = 0;
@@ -71,12 +71,20 @@ final class SectionCreationOverlay extends JPanel {
         c.gridy++;
         c.insets = new Insets(0, 0, 0, 0);
         form.add(error, c);
+        if (!catalog.media().isEmpty()) {
+            films = new FilmSelectionPanel(catalog.media(), java.util.Set.of(), () -> {});
+            c.gridy++; form.add(new JLabel("Film esistenti (facoltativo)") {{ setForeground(UiTheme.HONEYDEW); }}, c);
+            c.gridy++; form.add(films, c);
+            form.setPreferredSize(new Dimension(620, 365));
+        }
         center.add(form);
         add(center, BorderLayout.CENTER);
 
         JPanel bottom = backgroundRegion(new BorderLayout());
         FlatButton save = new FlatButton("Salva");
         save.addActionListener(event -> save());
+        name.addActionListener(event -> save());
+        name.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() { public void insertUpdate(javax.swing.event.DocumentEvent e) { error.setText(" "); } public void removeUpdate(javax.swing.event.DocumentEvent e) { error.setText(" "); } public void changedUpdate(javax.swing.event.DocumentEvent e) { error.setText(" "); } });
         JPanel saveSlot = new JPanel(new BorderLayout());
         saveSlot.setOpaque(false);
         saveSlot.addMouseListener(new MouseAdapter() {
@@ -107,7 +115,7 @@ final class SectionCreationOverlay extends JPanel {
 
     private void save() {
         try {
-            catalog.createSection(name.getText());
+            catalog.createSection(name.getText(), films == null ? java.util.Set.of() : films.selected());
             close();
         } catch (DuplicateCatalogSectionNameException exception) {
             error.setText("Esiste già un genere con un nome equivalente.");

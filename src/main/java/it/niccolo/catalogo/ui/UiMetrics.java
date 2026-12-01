@@ -14,8 +14,10 @@ public final class UiMetrics {
     /** Large radius is clamped to each component's height, producing a pill. */
     public static final int BUTTON_AND_SEARCH_CORNER_RADIUS = 999;
     public static final int ICON_BUTTON_SIZE = 42;
+    public static final int CATALOG_MENU_SIZE = 48;
     public static final int BUTTON_REFERENCE_RADIUS = 24;
-    public static final int FORM_FIELD_CORNER_RADIUS = 8;
+    public static final int FORM_FIELD_CORNER_RADIUS = 16;
+    public static final int FILM_SELECTION_CORNER_RADIUS = 18;
     public static final int FILM_DETAILS_CORNER_RADIUS = 2 * BUTTON_REFERENCE_RADIUS;
     public static final int CATALOG_CARD_WIDTH = 180;
     public static final int CATALOG_PAGE_WIDTH = 1024;

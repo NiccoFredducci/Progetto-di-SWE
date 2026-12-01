@@ -24,6 +24,23 @@ final class FlatButton extends JButton {
         setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR));
     }
 
+    /** Reserve enough space for every label of a state-dependent button. */
+    void reserveLabelSpace(String... labels) {
+        String current = getText();
+        java.awt.Dimension size = getPreferredSize();
+        for (String label : labels) {
+            setText(label);
+            java.awt.Dimension candidate = getPreferredSize();
+            size.width = Math.max(size.width, candidate.width);
+            size.height = Math.max(size.height, candidate.height);
+        }
+        setText(current);
+        for (String label : labels) size.width = Math.max(size.width, getFontMetrics(getFont()).stringWidth(label) + getInsets().left + getInsets().right + 12);
+        setPreferredSize(size);
+        setMinimumSize(size);
+        setMaximumSize(size);
+    }
+
     void setOutlineColor(java.awt.Color color) {
         outlineColor = color;
         repaint();
@@ -52,7 +69,9 @@ final class FlatButton extends JButton {
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         int diameter = Math.min(UiMetrics.BUTTON_AND_SEARCH_CORNER_RADIUS * 2,
                 Math.min(getWidth(), getHeight()));
-        g.setColor(getModel().isPressed() && !outlineOnlyWhenHighlighted ? UiTheme.SPACE_INDIGO : getBackground());
+                if (getModel().isPressed() && !outlineOnlyWhenHighlighted) g.setColor(UiTheme.SPACE_INDIGO);
+        else if (UiTheme.DUSK_BLUE.equals(getBackground())) g.setPaint(UiTheme.surfacePaint(getHeight()));
+        else g.setColor(getBackground());
         g.fillRoundRect(0, 0, getWidth() - 1, getHeight() - 1, diameter, diameter);
         g.dispose();
         super.paintComponent(graphics);
@@ -63,7 +82,7 @@ final class FlatButton extends JButton {
         if (outlineOnlyWhenHighlighted && !highlighted) return;
         Graphics2D g = (Graphics2D) graphics.create();
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-        g.setColor(outlineColor);
+        g.setColor(highlighted && UiTheme.HONEYDEW.equals(outlineColor) ? UiTheme.ACCENT : outlineColor);
         UiGraphics.drawRoundedOutline(g, 0, 0, getWidth(), getHeight(),
                 UiMetrics.BUTTON_AND_SEARCH_CORNER_RADIUS,
                 highlighted ? 3 : 1);

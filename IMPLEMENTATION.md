@@ -23,8 +23,8 @@ Aggiornare questo piano insieme a `FEATURES.md` ogni volta che cambia lo stato d
 | 4. Persistenza relazionale con ORM | Mappare i concetti nel database locale e verificare salvataggio, lettura, vincoli e relazioni con prove d'integrazione. | **Finito** |
 | 5. Profili e interfaccia essenziale | Allineare selezione, creazione, modifica e cancellazione confermata dei profili ai servizi del framework; aggiungere la scelta della foto e verificarne i flussi. | **Finito** |
 | 6. Consultazione e ricerca del catalogo | Presentare preferiti e sezioni, integrare ricerca tollerante e rimozione confermata dei generi senza eliminare i media. | **Finito** |
-| 7. Inserimento e gestione di media, sezioni e autori | Aggiungere i form per film (media), generi (sezioni) e autori; applicare i limiti della creazione rapida e verificare le associazioni. | **Non iniziato** |
-| 8. Riproduzione dei film | Rendere operativo il pulsante Play nei dettagli del film e consentire la riproduzione dal percorso locale. Concordare soluzione di riproduzione, formati ed errori. | **Non iniziato** |
+| 7. Inserimento e gestione di media, sezioni e autori | Aggiungere i form per film (media), generi (sezioni) e autori; applicare i limiti della creazione rapida e verificare le associazioni. | **Finito** |
+| 8. Riproduzione dei film | Riprodurre il video locale in un player integrato, gestire gli errori senza modificare il catalogo e verificare il flusso. | **Finito** |
 
 ## Fase 1 — Primo modello concettuale
 
@@ -123,9 +123,15 @@ La cancellazione confermata di un genere usa `CatalogService.deleteSection` e il
 
 Costruire verticalmente i flussi: creazione autonoma di genere usando zero o più film esistenti; creazione autonoma di autore usando zero o più film esistenti e soli nome obbligatorio; aggiunta di film (media) con file e titolo obbligatori, autore facoltativo (creabile al volo con il solo nome), descrizione, locandina e generi facoltativi. Le scorciatoie di creazione di genere/autore sono solo nel form film. Offrire cartelle facoltative per video e locandine, lasciando scegliere qualunque percorso accessibile. Verificare i servizi senza UI, poi percorrere i form essenziali e le associazioni persistenti. Aggiornare relazione e istruzioni d'uso soltanto con comportamenti verificati.
 
+Sono operativi i form condivisi di creazione/modifica di film e autori e la creazione di generi con selezione di film esistenti. Il form film seleziona un autore e più generi, permette la loro creazione rapida e salva titolo, percorso video, descrizione e locandina. Il form autore seleziona media esistenti e calcola i generi per numero di film, poi nome; la sostituzione di un autore richiede conferma. Le operazioni aggregate di autore e sezione vengono salvate in una transazione ORM. Il colore dell'avatar autore è distinto dal percorso. Invio nel campo testuale singolo richiama Salva (la descrizione multilinea conserva il ritorno a capo); la gestione comune di riattivazione tastiera resta applicata. Il ritaglio della locandina è allineato al bordo interno.
+
+Verifica: 35 test automatici superati (8 dominio, 8 servizi, 9 controller, 10 integrazione). Nella demo sono stati verificati creazione rapida, scelta video, modifica film, genere autonomo, autore e conferma della riassegnazione. Le verifiche successive hanno confermato menu generi persistente, riepilogo, ricerca di opere negli editor, validazione inline e aggiornamento dei consigliati dopo la riassegnazione. Consigliati è un gruppo sintetico personale della specializzazione, dopo Preferiti, senza duplicati, nascosto se vuoto o durante la ricerca. I pulsanti con testo variabile riservano spazio costante. Stato **Finito**: verifica funzionale e 35 test superati; l’autore ha approvato la disposizione della UI, inclusi i menu a pillola con icone.
+
 ### Fase 8 — Riproduzione dei film
 
-Attivare il pulsante Play già predisposto sotto la locandina nei dettagli del film. Usare il percorso video persistito per avviare la riproduzione. Concordare con l'autore scelta fra player integrato o esterno, formati supportati e comportamento per file assenti/inaccessibili; non scegliere preventivamente librerie. La riproduzione appartiene alla specializzazione film, non al dominio generico. Verificare il flusso con un video locale accessibile. Stato: **Non iniziato**.
+Il comando Play apre un dialogo Swing con una superficie video OpenJFX 26. La specializzazione verifica il percorso locale e il formato; il modello e i repository restano indipendenti dal decoder. Il player supporta pausa/ripresa, posizione, volume, ripartenza da fine e ritorno al dettaglio con rilascio del player. Formato verificato: MP4 H.264 baseline con AAC su Windows; M4V è ammesso al controllo di estensione, non verificato per ogni codec.
+
+La rifinitura preserva i layout approvati: palette blu ardesia con accento menta, superfici lievemente sfumate, contrasto adattivo nei segnaposti e menu testuali leggibili. Verifiche: 44 test automatici; clip sintetica riprodotta, pausa, seek, fine e ripartenza, file mancante, stabilità del form durante rimozione locandina, selezione di associazioni, aggiornamento di Consigliati. La relazione collega modelli, flussi, test e schermate reali della demo. Stato: **Finito**.
 
 ## Regola d'aggiornamento
 

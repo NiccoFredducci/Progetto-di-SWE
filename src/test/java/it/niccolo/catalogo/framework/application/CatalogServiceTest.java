@@ -176,6 +176,53 @@ class CatalogServiceTest {
         assertEquals(3, context.service.sections().size());
     }
 
+    @Test
+    @DisplayName("Il framework riusa i servizi con un file non video")
+    void catalogoGenericoNonVincolatoAiFilm() {
+        var service = new TestContext().service;
+        var profile = service.createProfile("Lettore");
+        var author = service.addAuthor(CatalogAuthor.create("Scrittore"));
+        var media = service.addMedia(CatalogMedia.create(java.nio.file.Path.of("romanzo.txt"), "Romanzo", author.id()));
+        var section = service.createSection("Narrativa", java.util.Set.of(media.id()));
+        service.preferMedia(profile.id(), media.id());
+        var overview = service.browse(profile.id(), String::compareTo, entry -> true);
+        assertEquals(media.id(), overview.favorites().getFirst().media().id());
+        assertEquals(section.id(), overview.groups().getFirst().section().id());
+        assertEquals(author.id(), overview.groups().getFirst().entries().getFirst().author().orElseThrow().id());
+    }
+
+    @Test
+    @DisplayName("Riferimenti mancanti impediscono il salvataggio aggregato di autore e genere")
+    void aggregatiRifiutanoRiferimentiMancanti() {
+        var service = new TestContext().service;
+        var media = service.addMedia(CatalogMedia.create(java.nio.file.Path.of("documento.pdf"), "Documento"));
+        var invalid = java.util.Set.of(media.id(), UUID.randomUUID());
+        assertThrows(CatalogEntityNotFoundException.class, () -> service.createSection("Sezione", invalid));
+        assertThrows(CatalogEntityNotFoundException.class, () -> service.saveAuthorWithMedia(CatalogAuthor.create("Autore"), invalid));
+        assertTrue(service.sections().isEmpty());
+        assertTrue(service.authors().isEmpty());
+        assertTrue(service.media().getFirst().sectionIds().isEmpty());
+        assertTrue(service.media().getFirst().authorId().isEmpty());
+    }
+
+    @Test
+    @DisplayName("Riassegnare e dissociare opere conserva preferenze e sezioni")
+    void riassegnazioneConservaAltreRelazioni() {
+        var service = new TestContext().service;
+        var profile = service.createProfile("Profilo");
+        var old = service.addAuthor(CatalogAuthor.create("Vecchio"));
+        var next = service.addAuthor(CatalogAuthor.create("Nuovo"));
+        var first = service.addMedia(CatalogMedia.create(java.nio.file.Path.of("uno.txt"), "Uno", old.id()));
+        var second = service.addMedia(CatalogMedia.create(java.nio.file.Path.of("due.txt"), "Due", next.id()));
+        var genre = service.createSection("Sezione", java.util.Set.of(first.id(), second.id()));
+        service.preferMedia(profile.id(), first.id());
+        service.saveAuthorWithMedia(next, java.util.Set.of(first.id()));
+        assertTrue(service.mediaByAuthor(old.id()).isEmpty());
+        assertEquals(first.id(), service.mediaByAuthor(next.id()).getFirst().id());
+        assertTrue(service.media().stream().filter(m -> m.id().equals(second.id())).findFirst().orElseThrow().authorId().isEmpty());
+        assertEquals(2, service.mediaBySection(genre.id()).size());
+        assertEquals(java.util.Set.of(first.id()), service.profile(profile.id()).preferredMediaIds());
+    }
     private static final class TestContext {
         private final InMemoryCatalogMediaRepository mediaRepository = new InMemoryCatalogMediaRepository();
         private final InMemoryCatalogSectionRepository sectionRepository = new InMemoryCatalogSectionRepository(mediaRepository);
@@ -183,7 +230,7 @@ class CatalogServiceTest {
                 new InMemoryCatalogProfileRepository(),
                 mediaRepository,
                 sectionRepository,
-                new InMemoryCatalogAuthorRepository());
+                new InMemoryCatalogAuthorRepository(mediaRepository));
 
         private CatalogSection addSection(String name) {
             return service.createSection(name);

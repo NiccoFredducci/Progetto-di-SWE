@@ -10,9 +10,16 @@ public final class CatalogAuthor {
     private final String name;
     private final Path photoPath;
     private final String description;
+    private final String avatarColorHex;
 
     public CatalogAuthor(UUID id, String name, Path photoPath, String description) {
+        this(id, name, photoPath, description, null);
+    }
+
+    public CatalogAuthor(UUID id, String name, Path photoPath, String description, String avatarColorHex) {
         this.id = Objects.requireNonNull(id, "id must not be null");
+        if (avatarColorHex != null && !avatarColorHex.matches("#[0-9A-Fa-f]{6}")) throw new IllegalArgumentException("Invalid avatar color");
+        this.avatarColorHex = avatarColorHex;
         this.name = DomainValidation.requiredText(name, "name");
         this.photoPath = photoPath;
         this.description = description;
@@ -26,4 +33,5 @@ public final class CatalogAuthor {
     public String name() { return name; }
     public Path photoPath() { return photoPath; }
     public String description() { return description; }
+    public String avatarColorHex() { return avatarColorHex; }
 }

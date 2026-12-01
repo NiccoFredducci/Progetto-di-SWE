@@ -36,13 +36,31 @@ public final class HibernateCatalogAuthorRepository implements CatalogAuthorRepo
             entity.name = author.name();
             entity.photoPath = author.photoPath() == null ? null : author.photoPath().toString();
             entity.description = author.description();
+            entity.avatarColorHex = author.avatarColorHex();
             session.merge(entity);
+            return null;
+        });
+    }
+
+    @Override public void saveWithMedia(CatalogAuthor author, java.util.Set<UUID> ids) {
+        database.write(session -> {
+            AuthorEntity entity = new AuthorEntity();
+            entity.id = author.id().toString();
+            entity.name = author.name();
+            entity.photoPath = author.photoPath() == null ? null : author.photoPath().toString();
+            entity.description = author.description();
+            entity.avatarColorHex = author.avatarColorHex();
+            AuthorEntity saved = session.merge(entity);
+            for (var item : session.createSelectionQuery("from MediaEntity", it.niccolo.catalogo.framework.persistence.hibernate.entity.MediaEntity.class).getResultList()) {
+                if (ids.contains(UUID.fromString(item.id))) item.author = saved;
+                else if (item.author != null && item.author.id.equals(entity.id)) item.author = null;
+            }
             return null;
         });
     }
 
     private static CatalogAuthor toDomain(AuthorEntity entity) {
         return new CatalogAuthor(UUID.fromString(entity.id), entity.name,
-                entity.photoPath == null ? null : Path.of(entity.photoPath), entity.description);
+                entity.photoPath == null ? null : Path.of(entity.photoPath), entity.description, entity.avatarColorHex);
     }
 }

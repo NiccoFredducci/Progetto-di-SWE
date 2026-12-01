@@ -20,11 +20,35 @@ import org.junit.jupiter.api.Test;
 class FilmCatalogControllerTest {
     private final InMemoryCatalogMediaRepository mediaRepository = new InMemoryCatalogMediaRepository();
     private final CatalogService catalog = new CatalogService(new InMemoryCatalogProfileRepository(),
-            mediaRepository, new InMemoryCatalogSectionRepository(mediaRepository), new InMemoryCatalogAuthorRepository());
+            mediaRepository, new InMemoryCatalogSectionRepository(mediaRepository), new InMemoryCatalogAuthorRepository(mediaRepository));
     private final FilmCatalogController controller = new FilmCatalogController(catalog);
     private final UUID profile = catalog.createProfile("Ada").id();
     private final UUID other = catalog.createProfile("Bruno").id();
 
+    @Test
+    @DisplayName("Consigliati personali, senza duplicati o preferiti, nascosti nella ricerca")
+    void consigliati() {
+        var author = catalog.addAuthor(CatalogAuthor.create("Rossi"));
+        UUID a = catalog.createSection("Azione").id();
+        UUID b = catalog.createSection("Dramma").id();
+        var first = film("Alba", null, author.id(), a, b);
+        var second = film("Zeta", null, author.id());
+        film("Altro", null, null, a);
+        controller.setAuthorFavorite(profile, author.id(), true);
+        var rows = controller.rows(profile, "");
+        assertEquals("Consigliati", rows.getFirst().name());
+        assertNull(rows.getFirst().sectionId());
+        assertEquals(List.of("Alba", "Zeta"), titles(rows.getFirst()));
+        assertFalse(names(controller.rows(other, "")).contains("Consigliati"));
+        assertFalse(names(controller.rows(profile, "Alba")).contains("Consigliati"));
+        controller.setFilmFavorite(profile, first.id(), true);
+        assertEquals(List.of("Zeta"), titles(controller.rows(profile, "").get(1)));
+        controller.setFilmFavorite(profile, second.id(), true);
+        assertFalse(names(controller.rows(profile, "")).contains("Consigliati"));
+        controller.setFilmFavorite(profile, second.id(), false);
+        controller.setAuthorFavorite(profile, author.id(), false);
+        assertFalse(names(controller.rows(profile, "")).contains("Consigliati"));
+    }
     @Test
     @DisplayName("Preferiti, generi popolati, film senza genere e generi vuoti hanno il giusto ordine")
     void gruppiETitoliOrdinati() {

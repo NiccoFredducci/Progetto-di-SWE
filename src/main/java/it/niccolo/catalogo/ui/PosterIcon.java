@@ -31,7 +31,7 @@ final class PosterIcon implements Icon {
         this.width = width;
         this.height = width * 4 / 3;
         this.title = media.title();
-        color = UiTheme.colorFromHex(UiTheme.fallbackAvatarColor(media.id().toString()), UiTheme.DUSK_BLUE);
+        color = UiTheme.colorFromHex(media.coverColorHex(), UiTheme.colorFromHex(UiTheme.fallbackAvatarColor(media.id().toString()), UiTheme.DUSK_BLUE));
         BufferedImage loaded = null;
         if (media.coverPath() != null) {
             try { loaded = ImageIO.read(media.coverPath().toFile()); }
@@ -49,7 +49,7 @@ final class PosterIcon implements Icon {
         g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
         g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
         int arc = UiMetrics.CATALOG_CARD_CORNER_RADIUS * 2;
-        g.clip(new RoundRectangle2D.Double(0, 0, width, height, arc, arc));
+        g.clip(new RoundRectangle2D.Double(0.5, 0.5, width - 2.0, height - 2.0, arc, arc));
         g.setColor(color);
         g.fillRect(0, 0, width, height);
         if (image != null) {
@@ -82,7 +82,7 @@ final class PosterIcon implements Icon {
             }
             if (total <= height - 2 * padding) break;
         }
-        g.setColor(UiTheme.HONEYDEW);
+        g.setColor(UiTheme.contrastingText(color));
         float y = (height - total) / 2;
         for (TextLayout line : lines) {
             y += line.getAscent();

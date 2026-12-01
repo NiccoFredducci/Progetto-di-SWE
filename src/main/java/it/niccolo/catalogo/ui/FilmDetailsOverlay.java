@@ -26,7 +26,7 @@ import javax.swing.Scrollable;
 /** Read-only film details and personal preferences. Editing belongs to the management flows. */
 final class FilmDetailsOverlay extends JPanel {
 
-    FilmDetailsOverlay(FilmCatalogController controller, UUID profileId, CatalogOverview.Entry entry, Runnable close) {
+    FilmDetailsOverlay(FilmCatalogController controller, UUID profileId, CatalogOverview.Entry entry, Runnable close, Runnable editAction) {
         CatalogProfile profile = controller.profile(profileId);
         setOpaque(false);
         setLayout(new BorderLayout());
@@ -51,8 +51,7 @@ final class FilmDetailsOverlay extends JPanel {
         actions.add(heart);
         FlatButton edit = new FlatButton("Modifica");
         edit.setIcon(UiIcon.edit());
-        edit.setEnabled(false);
-        edit.setToolTipText("La modifica sarà disponibile nella gestione dei film.");
+        edit.addActionListener(event -> editAction.run());
         actions.add(edit);
         header.add(actions, BorderLayout.EAST);
         card.add(header, BorderLayout.NORTH);
@@ -63,8 +62,8 @@ final class FilmDetailsOverlay extends JPanel {
         posterArea.add(poster, new GridBagConstraints(0, 0, 1, 1, 1, 0, GridBagConstraints.NORTH,
                 GridBagConstraints.NONE, new Insets(0, 0, 0, 0), 0, 0));
         FlatButton play = FlatButton.circle(UiIcon.play());
-        play.setEnabled(false);
-        play.setToolTipText("La riproduzione sarà disponibile nella fase dedicata al player.");
+        play.addActionListener(event -> FilmPlayerDialog.open(play, entry.media()));
+        play.setToolTipText("Riproduci film");
         play.getAccessibleContext().setAccessibleName("Riproduci film");
         posterArea.add(play, new GridBagConstraints(0, 1, 1, 1, 1, 1, GridBagConstraints.NORTH,
                 GridBagConstraints.NONE, new Insets(UiMetrics.BUTTON_MARGIN * 2, 0, 0, 0), 0, 0));

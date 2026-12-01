@@ -72,7 +72,7 @@ final class AvatarView extends JComponent {
                     (int) Math.round(y + (side - scaledHeight) / 2.0),
                     scaledWidth, scaledHeight, null);
         } else {
-            g.setColor(UiTheme.HONEYDEW);
+            g.setColor(UiTheme.contrastingText(placeholderColor));
             g.setFont(UiTheme.font(Math.max(20, side * 0.36f), java.awt.Font.BOLD));
             FontMetrics metrics = g.getFontMetrics();
             String visible = label.length() > 2 ? label.substring(0, 2) : label;

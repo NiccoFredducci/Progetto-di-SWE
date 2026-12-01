@@ -63,11 +63,11 @@ final class ProfileEditorPanel extends JPanel {
 
         JPanel paper = new JPanel(new GridBagLayout());
         paper.setOpaque(false);
-        paper.setPreferredSize(new Dimension(800, 380));
+        paper.setPreferredSize(new Dimension(860, 380));
         GridBagConstraints constraints = new GridBagConstraints();
         constraints.insets = new Insets(10, 14, 10, 14);
         constraints.fill = GridBagConstraints.HORIZONTAL;
-        constraints.weighty = 1;
+        constraints.weighty = 0; constraints.anchor = GridBagConstraints.NORTHWEST;
         constraints.gridx = 0;
         constraints.gridy = 0;
         constraints.weightx = 0.7;
@@ -98,6 +98,7 @@ final class ProfileEditorPanel extends JPanel {
         FlatButton load = new FlatButton("Carica foto");
         load.addActionListener(event -> choosePhoto());
         FlatButton removeOrColor = new FlatButton(photoPath == null ? "Cambia colore" : "Rimuovi");
+        removeOrColor.reserveLabelSpace("Cambia colore", "Rimuovi");
         removeOrColor.addActionListener(event -> {
             if (photoPath != null) {
                 photoPath = null;
@@ -134,6 +135,7 @@ final class ProfileEditorPanel extends JPanel {
         }
         FlatButton submit = new FlatButton(original == null ? "Crea profilo" : "Salva");
         submit.addActionListener(event -> save());
+        name.addActionListener(event -> save());
         JPanel submitPanel = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.RIGHT));
         submitPanel.setOpaque(false);
         submitPanel.add(submit);

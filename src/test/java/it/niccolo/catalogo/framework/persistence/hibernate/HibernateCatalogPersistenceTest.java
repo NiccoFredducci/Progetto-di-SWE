@@ -27,6 +27,38 @@ class HibernateCatalogPersistenceTest {
     Path temporaryDirectory;
 
     @Test
+    @DisplayName("Creazione e modifica dei contenuti conservano identità, associazioni e preferenze")
+    void gestioneContenutiPersistente() {
+        Path file = temporaryDirectory.resolve("gestione.db");
+        UUID filmId, authorId, profileId, genreId;
+        try (HibernateCatalogDatabase db = new HibernateCatalogDatabase(file)) {
+            var service = new CatalogService(new HibernateCatalogProfileRepository(db), new HibernateCatalogMediaRepository(db),
+                    new HibernateCatalogSectionRepository(db), new HibernateCatalogAuthorRepository(db));
+            profileId = service.createProfile("Ada").id();
+            filmId = service.addMedia(CatalogMedia.create(Path.of("film.mp4"), "Film")).id();
+            genreId = service.createSection("Dramma", Set.of(filmId)).id();
+            authorId = service.saveAuthorWithMedia(CatalogAuthor.create("Autore"), Set.of(filmId)).id();
+            service.preferMedia(profileId, filmId);
+            service.preferAuthor(profileId, authorId);
+            service.addMedia(new CatalogMedia(filmId, Path.of("film.mp4"), "Titolo modificato", "Descrizione", null, authorId, Set.of(genreId), "#ABCDEF"));
+            service.saveAuthorWithMedia(new CatalogAuthor(authorId, "Nome modificato", null, "Biografia", "#112233"), Set.of(filmId));
+        }
+        try (HibernateCatalogDatabase db = new HibernateCatalogDatabase(file)) {
+            var service = new CatalogService(new HibernateCatalogProfileRepository(db), new HibernateCatalogMediaRepository(db),
+                    new HibernateCatalogSectionRepository(db), new HibernateCatalogAuthorRepository(db));
+            assertEquals("Titolo modificato", service.mediaByAuthor(authorId).getFirst().title());
+            assertEquals("#ABCDEF", service.mediaByAuthor(authorId).getFirst().coverColorHex());
+            assertEquals("#112233", service.authors().getFirst().avatarColorHex());
+            assertEquals(filmId, service.mediaBySection(genreId).getFirst().id());
+            assertEquals(Set.of(filmId), service.profile(profileId).preferredMediaIds());
+            assertEquals(Set.of(authorId), service.profile(profileId).preferredAuthorIds());
+            service.saveAuthorWithMedia(new CatalogAuthor(authorId, "Nome modificato", null, null), Set.of());
+            assertTrue(service.media().getFirst().authorId().isEmpty());
+            assertEquals(Set.of(genreId), service.media().getFirst().sectionIds());
+        }
+    }
+
+    @Test
     @DisplayName("La cancellazione di una sezione dissocia i media in SQLite senza perdere contenuti o preferenze")
     void eliminaSezioneEConservaMediaDopoRiapertura() {
         Path file = temporaryDirectory.resolve("elimina-genere.db");
@@ -60,8 +92,9 @@ class HibernateCatalogPersistenceTest {
             assertEquals(Set.of(author), service.profile(profile).preferredAuthorIds());
             assertEquals(2, service.mediaByAuthor(author).size());
             var controller = new it.niccolo.catalogo.film.application.FilmCatalogController(service);
-            assertEquals(java.util.List.of("Preferiti", "Avventura", "Senza genere"),
+            assertEquals(java.util.List.of("Preferiti", "Consigliati", "Avventura", "Senza genere"),
                     controller.rows(profile, "").stream().map(r -> r.name()).toList());
+            assertEquals(java.util.List.of(shared), controller.rows(profile, "").get(1).films().stream().map(entry -> entry.media().id()).toList());
         }
     }
 

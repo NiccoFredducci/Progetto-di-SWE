@@ -1,34 +1,132 @@
-\chapter{Requisiti e modello funzionale}
+\chapter{Analisi dei requisiti e disegno funzionale}
+\section{Confine del sistema e regole generiche}
+Attore unico: una persona che usa il catalogo locale. Il profilo identifica le preferenze, non costituisce un meccanismo di autenticazione; il catalogo non ha contenuti privati. Il modello riutilizzabile distingue profilo, media, sezione e autore/contributore. I campi obbligatori sono nome per profilo, autore e sezione, titolo e percorso per media. Foto, descrizioni, copertina, autore e sezioni di un media possono mancare. Le preferenze personali e la classificazione dei media sono relazioni molti-a-molti; un media riferisce al massimo un autore. Il nome della sezione è univoco dopo normalizzazione Unicode NFC, eliminazione degli spazi ridondanti e confronto indipendente dalle maiuscole, ma con accenti significativi.
 
-\section{Confine e attore}
-Il sistema è un'applicazione locale usata da persone che operano sul catalogo attraverso un profilo. Il profilo individua preferenze personali; media, sezioni e autori appartengono invece a un catalogo condiviso. Il sistema fornisce i flussi di selezione, creazione, modifica ed eliminazione dei profili, la creazione e cancellazione di sezioni, la consultazione del catalogo, la ricerca di film e la gestione delle preferenze personali.
+La specializzazione associa rispettivamente media, sezioni e autori alle nozioni di film, generi e autori di film. Il catalogo è condiviso; i gruppi Preferiti, Consigliati e Senza genere sono proiezioni e non sezioni persistenti. La ricerca richiede tutti i termini, anche in ordine diverso, con corrispondenze parziali in titolo, autore e descrizione. Ignora accenti, maiuscole, spazi ridondanti e punteggiatura. La classificazione e la ricerca hanno criteri di equivalenza distinti. Un film con più generi appare in ciascuno.
 
-\section{Regole del dominio affrontate}
-Il modello generico considera quattro entità:
-\begin{itemize}
-  \item un \textbf{profilo}, con nome obbligatorio, con foto facoltativa e preferenze personali per media e autori;
-  \item un \textbf{media}, con file e titolo obbligatori, con descrizione e copertina facoltative e zero o un autore associato;
-  \item una \textbf{sezione}, identificata da un nome obbligatorio;
-  \item un \textbf{autore/contributore}, con nome obbligatorio, con foto e descrizione facoltative.
-\end{itemize}
+\section{Diagramma dei casi d'uso}
+\begin{figure}[H]
+\centering\includegraphics[width=\textwidth]{figures/use-cases.pdf}
+\caption{Obiettivi dell'utente entro il confine dell'applicazione.}\label{fig:uc}
+\end{figure}
+I casi d'uso sono identificati dai codici del diagramma; i passi alternativi richiamano il numero del passo di origine. Il profilo attivo è una precondizione delle funzionalità di consultazione e gestione dei contenuti.
 
-Le preferenze profilo-media e profilo-autore sono molti-a-molti. La relazione media-sezione è molti-a-molti e facoltativa su entrambi i lati: il media può non appartenere a sezioni e una sezione può essere vuota. Un media può non avere un autore o riferirne uno solo; un autore può essere associato a nessuno o a più media. Gli elementi del catalogo sono condivisi tra i profili, mentre le preferenze restano personali.
+\clearpage
+\section{Template e schermate}
+\subsection{UC-P01 -- Gestire profilo}
+\textbf{Livello:} user goal. \textbf{Attore:} utente. \textbf{Precondizione:} applicazione aperta.
+\begin{enumerate}
+\setlength{\itemsep}{2pt}
+\item L'utente seleziona il simbolo + nella schermata S1 (fig.~\ref{fig:profili}) oppure apre le impostazioni del profilo attivo.
+\item Immette il nome e, facoltativamente, sceglie foto o colore del segnaposto.
+\item Conferma il salvataggio; il servizio crea o modifica il profilo.
+\end{enumerate}
+\textbf{Alternative:} 2a. Nome vuoto: errore, dati mantenuti. 2b. Indietro con modifiche: conferma; annullare la conferma preserva il form. 3a. Elimina profilo: conferma esplicita, rimozione soltanto del profilo e delle sue preferenze. \textbf{Postcondizione:} profilo creato/modificato oppure eliminato, catalogo condiviso invariato. \textbf{Verifica:} CatalogServiceTest; test ORM di rilettura e cancellazione.
+\begin{figure}[H]\centering\includegraphics[width=.84\textwidth]{figures/profili.png}\caption{S1: selezione del profilo, creazione tramite +.}\label{fig:profili}\end{figure}
 
-I nomi delle sezioni sono univoci nel catalogo: le differenze di maiuscole e minuscole, spazi ridondanti e forme Unicode canonicamente equivalenti non rendono distinti due nomi; gli accenti restano significativi.
+\clearpage
+\subsection{UC-C01 -- Consultare il catalogo}
+\textbf{Livello:} user goal. \textbf{Attore:} utente. \textbf{Precondizione:} profilo attivo.
+\begin{enumerate}
+\setlength{\itemsep}{2pt}
+\item Il controller richiede la proiezione del catalogo al servizio, che risolve media, sezioni, autori e preferenze.
+\item L'interfaccia presenta i gruppi ordinati: Preferiti, Consigliati, generi popolati, Senza genere, generi vuoti (fig.~\ref{fig:catalogo}).
+\item L'utente apre il dettaglio di un film (fig.~\ref{fig:dettaglio}); consulta titolo, descrizione, autore e generi.
+\end{enumerate}
+\textbf{Alternative:} 2a. Gruppo sintetico senza elementi: omesso. 2b. Sezione vuota: rimane in fondo. 3a. Foto o copertina mancante: segnaposto. \textbf{Postcondizione:} nessuna modifica persistente. \textbf{Verifica:} FilmCatalogControllerTest (gruppi e ordinamento), integrazione consultazione.
+\begin{figure}[H]\centering\includegraphics[width=.84\textwidth]{figures/catalogo.png}\caption{S3: gruppi personali derivati dalle associazioni del framework.}\label{fig:catalogo}\end{figure}
 
-\section{Istanza per film}
-Nel dominio applicativo, un film è un media, un genere è una sezione e l'autore di film è un autore/contributore. Un film può appartenere a più generi o a nessuno. Questa relazione usa la terminologia generica nel modello e quella specifica del catalogo solo quando descrive l'istanza.
+\clearpage
+\subsection{UC-C02 -- Cercare film}
+\textbf{Livello:} user goal. \textbf{Attore:} utente. \textbf{Precondizione:} catalogo aperto (S3).
+\begin{enumerate}
+\setlength{\itemsep}{2pt}
+\item L'utente immette uno o più termini.
+\item Il controller filtra secondo la politica di ricerca della specializzazione, ordina per priorità (titolo, autore, descrizione, combinata), poi alfabeticamente.
+\item La schermata mostra i gruppi con corrispondenze, senza Preferiti, Consigliati, gruppi vuoti e comandi di rimozione genere.
+\end{enumerate}
+\textbf{Alternative:} 2a. Nessuna corrispondenza: nessun gruppo di risultati. 3a. X o query vuota: ripristino della consultazione. \textbf{Postcondizione:} nessuna modifica persistente. \textbf{Verifica:} test controller su termini, accenti, campi, priorità e gruppi.
 
-\section{Consultazione e ricerca}
-Il catalogo presenta, in sequenza: i film preferiti dal profilo attivo, se esistenti; i generi popolati in ordine alfabetico; i film senza genere, se esistenti; i generi vuoti in ordine alfabetico. I film di ogni gruppo sono ordinati per titolo; un film appartenente a più generi compare in ognuno. I gruppi Preferiti e Senza genere non sono sezioni persistenti. La locandina ha rapporto verticale 3:4; se l'immagine manca o non è leggibile, il titolo compare centrato su un segnaposto di colore saturo.
+\subsection{UC-C03 -- Gestire preferenze}
+\textbf{Livello:} user goal. \textbf{Attore:} utente con profilo attivo. \textbf{Precondizione:} film o autore esistente.
+\begin{enumerate}
+\setlength{\itemsep}{2pt}
+\item L'utente apre un film (S4, fig.~\ref{fig:dettaglio}) o la griglia autori (S8, fig.~\ref{fig:autori}).
+\item Attiva il cuore di film o autore; il controller invoca il servizio generico.
+\item Il servizio aggiorna la relazione personale; l'interfaccia aggiorna il cuore e i gruppi derivati.
+\end{enumerate}
+\textbf{Alternative:} 2a. Cuore già pieno: rimuove la preferenza. 3a. Scrittura fallita: segnala errore senza cambiare selezione. \textbf{Postcondizione:} cambiano soltanto le preferenze del profilo. \textbf{Verifica:} test servizi e controller su isolamento; prova ORM di riapertura.
+\begin{figure}[H]\centering\includegraphics[width=.84\textwidth]{figures/dettaglio.png}\caption{S4: dati di un media, autore e sezioni risolti nella proiezione; preferenze e Play.}\label{fig:dettaglio}\end{figure}
 
-La ricerca seleziona i film nella stessa vista richiedendo una corrispondenza anche parziale di tutti i termini, indipendentemente da ordine, maiuscole, accenti, spazi ridondanti e punteggiatura. Cerca titolo, nome autore e descrizione, non il genere. All'interno di ogni gruppo la priorità è: corrispondenza completa nel titolo, nell'autore, nella descrizione e, infine, corrispondenza distribuita fra campi. A parità vale l'ordine alfabetico italiano. Durante la ricerca Preferiti, i gruppi privi di risultati e i comandi di eliminazione sono omessi. L'equivalenza di ricerca è distinta dall'unicità dei nomi delle sezioni.
+\clearpage
+\subsection{UC-C05 -- Consultare i consigliati}
+\textbf{Livello:} user goal. \textbf{Attore:} utente. \textbf{Precondizione:} profilo attivo.
+\begin{enumerate}
+\setlength{\itemsep}{2pt}
+\item Il controller legge gli autori preferiti e i media preferiti dal profilo.
+\item Unisce le voci del catalogo, eliminando duplicati, film già preferiti e film senza autore preferito.
+\item Mostra il gruppo Consigliati dopo Preferiti, in ordine alfabetico (fig.~\ref{fig:catalogo}).
+\end{enumerate}
+\textbf{Alternative:} 2a. Nessuna opera idonea: il gruppo è assente. 3a. Ricerca attiva: il gruppo è assente. \textbf{Postcondizione:} nessuna nuova entità o relazione persistente. \textbf{Verifica:} FilmCatalogControllerTest.consigliati; prova ORM dopo cancellazione di genere.
 
-\subsection{Casi d'uso significativi della consultazione}
-\paragraph{UC-C01 -- Consultare il catalogo.} Attore: utente. Obiettivo: esplorare film e preferenze. Precondizione: profilo esistente e attivo. Flusso normale: il sistema legge entità e relazioni, mostra i gruppi ordinati; l'utente scorre le righe e seleziona un film per consultarne i dati. Alternative: i gruppi sintetici vuoti sono omessi; se manca l'immagine compare un segnaposto. Postcondizione: il catalogo è invariato.
+\subsection{UC-G01 -- Gestire film}
+\textbf{Livello:} user goal. \textbf{Attore:} utente. \textbf{Precondizione:} profilo attivo.
+\begin{enumerate}
+\setlength{\itemsep}{2pt}
+\item L'utente apre il form S6 dal menu ciak o dal dettaglio (fig.~\ref{fig:film-editor}).
+\item Inserisce titolo e file locale; facoltativamente descrizione e locandina, un autore e più generi.
+\item Salva: il servizio verifica i riferimenti e conserva il media con il suo UUID.
+\end{enumerate}
+\textbf{Alternative:} 2a. Può creare rapidamente un autore o genere col nome; la nuova entità è salvata subito e selezionata. 3a. Dati obbligatori mancanti o file nuovo non valido: errore, form conservato. 3b. Indietro con modifiche: conferma di scarto. \textbf{Postcondizione:} media e associazioni disponibili a tutti; le preferenze su un media modificato restano. \textbf{Verifica:} test dominio, servizi e integrazione gestione contenuti.
+\begin{figure}[H]\centering\includegraphics[width=.84\textwidth]{figures/film-editor.png}\caption{S6: form condiviso di creazione e modifica.}\label{fig:film-editor}\end{figure}
 
-\paragraph{UC-C02 -- Cercare film.} Attore: utente. Obiettivo: individuare opere corrispondenti a un testo. Precondizione: catalogo aperto. Flusso normale: l'utente immette la query; il sistema seleziona e ordina i risultati secondo le regole sopra. Alternative: nessun risultato genera un messaggio; testo vuoto o X ripristinano la vista. Postcondizione: nessuna modifica persistente.
+\clearpage
+\subsection{UC-G02 -- Gestire autore}
+\textbf{Livello:} user goal. \textbf{Attore:} utente. \textbf{Precondizione:} profilo attivo.
+\begin{enumerate}
+\setlength{\itemsep}{2pt}
+\item L'utente apre il form S9 dal menu ciak o dalla matita nella griglia (S8, fig.~\ref{fig:autori}).
+\item Compila il nome, foto e descrizione facoltativi, e cerca opere esistenti (fig.~\ref{fig:autore-editor}).
+\item In base alle opere selezionate il sistema calcola i generi per numero decrescente di film e nome alfabetico.
+\item Salva autore e associazioni in un'unica operazione applicativa.
+\end{enumerate}
+\textbf{Alternative:} 2a. Nome assente: errore. 2b. Nessuna corrispondenza nella ricerca: non aggiunge una nuova opera. 4a. Film attribuito a un altro autore: conferma della sostituzione; in caso di annullamento conserva il form. \textbf{Postcondizione:} autore aggiornato e relazioni coerenti, senza eliminare media. \textbf{Verifica:} CatalogServiceTest, integrazione gestione contenuti.
+\begin{figure}[H]\centering\includegraphics[width=.73\textwidth]{figures/autori.png}\caption{S8: autori condivisi e preferenze personali.}\label{fig:autori}\end{figure}
+\begin{figure}[H]\centering\includegraphics[width=.73\textwidth]{figures/autore-editor.png}\caption{S9: associazioni alle opere e generi calcolati.}\label{fig:autore-editor}\end{figure}
 
-\paragraph{UC-C03 -- Modificare le preferenze personali.} Attore: utente con profilo attivo. Obiettivo: aggiungere o rimuovere un film o autore dai preferiti. Precondizione: contenuto esistente e cuore raggiungibile. Flusso normale: l'utente attiva il cuore; il sistema salva la modifica e aggiorna cuore e gruppo Preferiti. Alternativa: se la scrittura fallisce, lo stato non cambia e viene segnalato l'errore. Postcondizione: cambiano solo le preferenze del profilo attivo.
+\subsection{UC-G03 -- Creare genere}
+\textbf{Livello:} user goal. \textbf{Attore:} utente. \textbf{Precondizione:} profilo attivo.
+\begin{enumerate}
+\setlength{\itemsep}{2pt}
+\item L'utente apre l'overlay S7 (fig.~\ref{fig:genere-editor}).
+\item Inserisce il nome della sezione e facoltativamente associa film esistenti.
+\item Salva la sezione e le associazioni con un'unica operazione.
+\end{enumerate}
+\textbf{Alternative:} 2a. Nome vuoto o equivalente a uno esistente: errore inline; mantiene gli altri dati. 2b. Indietro, Esc o clic esterno: annulla senza conferma. \textbf{Postcondizione:} sezione presente nel catalogo, anche se vuota. \textbf{Verifica:} test normalizzazione e riferimenti, test ORM di unicità.
+\begin{figure}[H]\centering\includegraphics[width=.84\textwidth]{figures/genere-editor.png}\caption{S7: creazione di una sezione con un media esistente.}\label{fig:genere-editor}\end{figure}
 
-\paragraph{UC-C04 -- Eliminare un genere.} Attore primario: utente con profilo attivo. Precondizione: il genere esiste e la ricerca non è attiva. Flusso normale: l'utente seleziona il comando meno accanto al genere e conferma; il sistema dissocia tutti i film e rimuove la sezione. Flusso alternativo: annullando la conferma il catalogo resta invariato; in caso di errore di scrittura viene segnalato il problema. Postcondizione: il genere non esiste più, i film e le loro altre associazioni e preferenze sono conservati. I film senza sezioni residue compaiono nel gruppo Senza genere. I gruppi sintetici non sono eliminabili.
+\subsection{UC-C04 -- Eliminare genere}
+\textbf{Livello:} user goal. \textbf{Attore:} utente. \textbf{Precondizione:} sezione esistente e ricerca inattiva.
+\begin{enumerate}
+\setlength{\itemsep}{2pt}
+\item L'utente attiva meno accanto al genere reale.
+\item Conferma la cancellazione.
+\item Il servizio richiede dissociazione dei media e rimozione della sezione, poi la vista si aggiorna.
+\end{enumerate}
+\textbf{Alternative:} 2a. Conferma annullata: nessuna modifica. 3a. Errore di scrittura: transazione annullata. \textbf{Postcondizione:} genere rimosso; media, preferenze, autore e altri generi conservati. \textbf{Verifica:} test controller e integrazione cancellazione sezione.
+
+\clearpage
+\subsection{UC-R01 -- Riprodurre film}
+\textbf{Livello:} user goal. \textbf{Attore:} utente. \textbf{Precondizione:} dettaglio del film aperto (S4).
+\begin{enumerate}
+\setlength{\itemsep}{2pt}
+\item L'utente attiva Play sotto la locandina.
+\item La specializzazione verifica il riferimento al file locale e apre il player S5 (fig.~\ref{fig:player}).
+\item Il player decodifica il video; l'utente può mettere in pausa, riprendere, spostarsi nella riproduzione, regolare il volume e ripartire dopo la fine.
+\item Indietro, Esc o chiusura del dialogo liberano la risorsa e riportano al dettaglio.
+\end{enumerate}
+\textbf{Alternative:} 2a. Percorso mancante o inaccessibile, estensione non supportata: messaggio, nessuna modifica al catalogo. 3a. Decoder segnala errore: rimane possibile tornare indietro. \textbf{Postcondizione:} nessuna modifica al file, al modello o alle preferenze. \textbf{Verifica:} FilmPlaybackSourceTest; prova funzionale di riproduzione su MP4 H.264/AAC e file mancante.
+\begin{figure}[H]\centering\includegraphics[width=.9\textwidth]{figures/player.png}\caption{S5: clip sintetica nel player integrato, con comandi locali. La decodifica non fa parte del modello generico.}\label{fig:player}\end{figure}
+
+\section{Navigazione}
+\begin{figure}[H]\centering\includegraphics[width=\textwidth]{figures/navigation.pdf}\caption{Navigazione tra le schermate S1--S9. Le figure precedenti sono catture della GUI avviata su dati dimostrativi, non mockup sintetici.}\label{fig:navigation}\end{figure}

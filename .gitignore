@@ -56,6 +56,7 @@ $RECYCLE.BIN/
 *.out
 *.run.xml
 *.synctex.gz
+*.synctex(busy)
 *.toc
 *.xdv
 

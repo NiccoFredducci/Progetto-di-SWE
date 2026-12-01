@@ -15,12 +15,20 @@ public final class CatalogMedia {
     private final String title;
     private final String description;
     private final Path coverPath;
+    private final String coverColorHex;
     private final UUID authorId;
     private final Set<UUID> sectionIds;
 
     public CatalogMedia(UUID id, Path filePath, String title, String description,
                         Path coverPath, UUID authorId, Set<UUID> sectionIds) {
+        this(id, filePath, title, description, coverPath, authorId, sectionIds, null);
+    }
+
+    public CatalogMedia(UUID id, Path filePath, String title, String description, Path coverPath,
+                        UUID authorId, Set<UUID> sectionIds, String coverColorHex) {
         this.id = Objects.requireNonNull(id, "id must not be null");
+        if (coverColorHex != null && !coverColorHex.matches("#[0-9A-Fa-f]{6}")) throw new IllegalArgumentException("Invalid cover color");
+        this.coverColorHex = coverColorHex;
         this.filePath = Objects.requireNonNull(filePath, "filePath must not be null");
         this.title = DomainValidation.requiredText(title, "title");
         this.description = description;
@@ -42,6 +50,7 @@ public final class CatalogMedia {
     public String title() { return title; }
     public String description() { return description; }
     public Path coverPath() { return coverPath; }
+    public String coverColorHex() { return coverColorHex; }
     public Optional<UUID> authorId() { return Optional.ofNullable(authorId); }
     public Set<UUID> sectionIds() { return sectionIds; }
 
@@ -58,7 +67,7 @@ public final class CatalogMedia {
     }
 
     private CatalogMedia copyWithSections(Set<UUID> sections) {
-        return new CatalogMedia(id, filePath, title, description, coverPath, authorId, sections);
+        return new CatalogMedia(id, filePath, title, description, coverPath, authorId, sections, coverColorHex);
     }
 
     private static Set<UUID> immutableIds(Set<UUID> ids) {

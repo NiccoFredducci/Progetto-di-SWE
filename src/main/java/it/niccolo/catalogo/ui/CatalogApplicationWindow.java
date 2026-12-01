@@ -9,10 +9,10 @@ import java.awt.Dimension;
 import java.util.Objects;
 import javax.swing.BorderFactory;
 import javax.swing.JFrame;
-import javax.swing.JMenuItem;
+
 import javax.swing.JPanel;
-import javax.swing.JPopupMenu;
-import javax.swing.SwingConstants;
+
+
 import javax.swing.WindowConstants;
 
 /** Window coordinating profile management and the film catalog views. */
@@ -41,6 +41,7 @@ public final class CatalogApplicationWindow extends JFrame {
         setContentPane(pages);
         addWindowListener(new java.awt.event.WindowAdapter() {
             @Override public void windowClosing(java.awt.event.WindowEvent event) {
+                FilmPlayerDialog.shutdownRuntime();
                 dispose();
                 onClose.run();
             }
@@ -100,9 +101,23 @@ public final class CatalogApplicationWindow extends JFrame {
         JPanel header = new JPanel(new BorderLayout(24, 0));
         header.setOpaque(false);
         header.setBorder(BorderFactory.createEmptyBorder(0, UiMetrics.PAGE_PADDING, 0, UiMetrics.PAGE_PADDING));
-        FlatButton profileButton = new FlatButton(activeProfile.name());
-        profileButton.setIcon(UiIcon.profile());
-        profileButton.setHorizontalAlignment(SwingConstants.LEFT);
+        int menuSize = UiMetrics.CATALOG_MENU_SIZE;
+        AvatarView avatar = new AvatarView(activeProfile.name().substring(0, 1).toUpperCase(java.util.Locale.ROOT),
+                UiTheme.colorFromHex(activeProfile.avatarColorHex(),
+                        UiTheme.colorFromHex(UiTheme.fallbackAvatarColor(activeProfile.id().toString()), UiTheme.DUSK_BLUE)),
+                activeProfile.photoPath(), menuSize - 6);
+        avatar.setSize(avatar.getPreferredSize());
+        javax.swing.Icon avatarIcon = new javax.swing.Icon() {
+            public int getIconWidth() { return avatar.getWidth(); }
+            public int getIconHeight() { return avatar.getHeight(); }
+            public void paintIcon(java.awt.Component component, java.awt.Graphics graphics, int x, int y) {
+                java.awt.Graphics g = graphics.create(x, y, getIconWidth(), getIconHeight());
+                avatar.paint(g); g.dispose();
+            }
+        };
+        FlatButton profileButton = FlatButton.circle(avatarIcon, menuSize);
+        profileButton.setToolTipText("Profilo: " + activeProfile.name());
+        profileButton.getAccessibleContext().setAccessibleName(profileButton.getToolTipText());
         profileButton.addActionListener(event -> showProfileMenu(profileButton));
         header.add(profileButton, BorderLayout.WEST);
 
@@ -113,8 +128,7 @@ public final class CatalogApplicationWindow extends JFrame {
         });
         header.add(search, BorderLayout.CENTER);
 
-        FlatButton actions = new FlatButton("Aggiungi");
-        actions.setIcon(UiIcon.clapper());
+        FlatButton actions = FlatButton.circle(UiIcon.clapper(), menuSize); actions.setToolTipText("Aggiungi contenuto");
         actions.getAccessibleContext().setAccessibleName("Azioni catalogo");
         actions.addActionListener(event -> showCatalogActions(actions, screen));
         header.add(actions, BorderLayout.EAST);
@@ -137,36 +151,23 @@ public final class CatalogApplicationWindow extends JFrame {
     }
 
     private void showProfileMenu(FlatButton anchor) {
-        JPopupMenu menu = new JPopupMenu();
-        JMenuItem settings = new JMenuItem("Impostazioni profilo");
-        settings.addActionListener(event -> showEditor(activeProfile));
-        JMenuItem exit = new JMenuItem("Esci dal profilo");
-        exit.addActionListener(event -> {
-            activeProfile = null;
-            showChooser();
-        });
-        menu.add(settings);
-        menu.add(exit);
-        menu.show(anchor, 0, anchor.getHeight());
+        PillActionMenu menu = new PillActionMenu(anchor);
+        menu.addAction(UiIcon.settings(), "Impostazioni profilo", () -> showEditor(activeProfile));
+        menu.addAction(UiIcon.exit(), "Esci dal profilo", () -> { activeProfile = null; showChooser(); });
+        menu.open(anchor);
     }
 
     private void showCatalogActions(FlatButton anchor, JPanel screen) {
-        JPopupMenu menu = new JPopupMenu();
-        JMenuItem film = new JMenuItem("Aggiungi film");
-        film.addActionListener(event -> showDestination(CatalogDestinationPanel.Page.FILM));
-        JMenuItem author = new JMenuItem("Aggiungi autore");
-        author.addActionListener(event -> showDestination(CatalogDestinationPanel.Page.AUTHOR));
-        JMenuItem section = new JMenuItem("Aggiungi genere");
-        section.addActionListener(event -> showSectionOverlay(screen, anchor));
-        menu.add(film);
-        menu.add(author);
-        menu.add(section);
-        menu.show(anchor, 0, anchor.getHeight());
+        PillActionMenu menu = new PillActionMenu(anchor);
+        menu.addAction(UiIcon.play(), "Aggiungi film", () -> showDestination(CatalogDestinationPanel.Page.FILM));
+        menu.addAction(UiIcon.director(), "Aggiungi autore", () -> showDestination(CatalogDestinationPanel.Page.AUTHOR));
+        menu.addAction(UiIcon.genre(), "Aggiungi genere", () -> showSectionOverlay(screen, anchor));
+        menu.open(anchor);
     }
 
     private void showDestination(CatalogDestinationPanel.Page page) {
         pages.removeAll();
-        pages.add(new CatalogDestinationPanel(page, this::showCatalog), DESTINATION);
+        pages.add(new ContentEditorPanel(catalog, page == CatalogDestinationPanel.Page.FILM, null, null, this::showCatalog), DESTINATION);
         showCard(DESTINATION);
     }
 
@@ -198,7 +199,8 @@ public final class CatalogApplicationWindow extends JFrame {
             dismissed.setVisible(false);
             activeProfile = films.profile(activeProfile.id());
             javax.swing.JComponent restored = opener;
-            if (!original.preferredMediaIds().equals(activeProfile.preferredMediaIds())) {
+            if (!original.preferredMediaIds().equals(activeProfile.preferredMediaIds())
+                    || !original.preferredAuthorIds().equals(activeProfile.preferredAuthorIds())) {
                 rows.reload();
                 UiKeyboardNavigation.refreshControls(screen);
                 restored = rows.replacementFor(opener, entry.media().id());
@@ -208,6 +210,12 @@ public final class CatalogApplicationWindow extends JFrame {
             root.setGlassPane(previous);
             screen.revalidate();
             screen.repaint();
+        }, () -> {
+            root.getGlassPane().setVisible(false);
+            root.setGlassPane(previous);
+            pages.removeAll();
+            pages.add(new ContentEditorPanel(catalog, true, entry.media(), null, this::showCatalog), DESTINATION);
+            showCard(DESTINATION);
         });
         root.setGlassPane(overlay);
         overlay.setVisible(true);
@@ -219,7 +227,7 @@ public final class CatalogApplicationWindow extends JFrame {
 
     private void showAuthors() {
         pages.removeAll();
-        pages.add(new AuthorsGridPanel(films, activeProfile.id(), this::showCatalog), AUTHORS);
+        pages.add(new AuthorsGridPanel(films, activeProfile.id(), this::showCatalog, author -> { pages.removeAll(); pages.add(new ContentEditorPanel(catalog, false, null, author, this::showAuthors), DESTINATION); showCard(DESTINATION); }), AUTHORS);
         showCard(AUTHORS);
     }
 

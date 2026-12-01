@@ -11,7 +11,7 @@ import javax.swing.Icon;
 
 /** Small vector icons: their appearance does not depend on installed font glyphs. */
 final class UiIcon implements Icon {
-    enum Shape { BACK, PROFILE, SEARCH, CLAPPER, DIRECTOR, CLOSE, HEART, HEART_FILLED, EDIT, PLAY, MINUS }
+    enum Shape { BACK, PROFILE, SEARCH, CLAPPER, DIRECTOR, CLOSE, HEART, HEART_FILLED, EDIT, PLAY, MINUS, SETTINGS, EXIT, GENRE }
 
     private final Shape shape;
     private final int size;
@@ -33,6 +33,9 @@ final class UiIcon implements Icon {
     static UiIcon heart(boolean filled) { return new UiIcon(filled ? Shape.HEART_FILLED : Shape.HEART, 22, UiTheme.HONEYDEW); }
     static UiIcon edit() { return new UiIcon(Shape.EDIT, 20, UiTheme.HONEYDEW); }
     static UiIcon play() { return new UiIcon(Shape.PLAY, 22, UiTheme.HONEYDEW); }
+    static UiIcon settings() { return new UiIcon(Shape.SETTINGS, 24, UiTheme.HONEYDEW); }
+    static UiIcon exit() { return new UiIcon(Shape.EXIT, 24, UiTheme.HONEYDEW); }
+    static UiIcon genre() { return new UiIcon(Shape.GENRE, 24, UiTheme.HONEYDEW); }
     static UiIcon minus() { return new UiIcon(Shape.MINUS, 18, UiTheme.HONEYDEW); }
 
     @Override public int getIconWidth() { return size; }
@@ -46,6 +49,26 @@ final class UiIcon implements Icon {
         g.setColor(color);
         g.setStroke(new BasicStroke(Math.max(1.6f, size / 11f), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
         switch (shape) {
+            case SETTINGS -> {
+                int c = size / 2;
+                g.drawOval(5, 5, size - 10, size - 10);
+                g.drawOval(c - 3, c - 3, 6, 6);
+                for (int i = 0; i < 8; i++) {
+                    double angle = i * Math.PI / 4;
+                    g.drawLine(c + (int)(7*Math.cos(angle)), c + (int)(7*Math.sin(angle)),
+                            c + (int)(10*Math.cos(angle)), c + (int)(10*Math.sin(angle)));
+                }
+            }
+            case EXIT -> {
+                g.drawLine(4, 3, 4, size - 3); g.drawLine(4, 3, 13, 3); g.drawLine(4, size - 3, 13, size - 3);
+                g.drawLine(9, size/2, size-3, size/2); g.drawLine(size-8, size/2-5, size-3, size/2); g.drawLine(size-8, size/2+5, size-3, size/2);
+            }
+            case GENRE -> {
+                for (int row = 0; row < 3; row++) {
+                    int rowY = 4 + row * 8;
+                    g.fillOval(3, rowY-1, 3, 3); g.drawLine(9, rowY, size-3, rowY);
+                }
+            }
             case MINUS -> g.drawLine(4, size / 2, size - 4, size / 2);
             case PLAY -> g.fillPolygon(new int[]{6, 6, size - 3}, new int[]{3, size - 3, size / 2}, 3);
             case CLOSE -> {

@@ -25,6 +25,8 @@ public class MediaEntity {
     public String description;
     @Column(name = "cover_path", length = 4000)
     public String coverPath;
+    @Column(name = "cover_color", length = 7)
+    public String coverColorHex;
     @ManyToOne(fetch = FetchType.EAGER, optional = true)
     @JoinColumn(name = "author_id", nullable = true)
     public AuthorEntity author;

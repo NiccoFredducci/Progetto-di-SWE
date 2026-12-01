@@ -1,7 +1,7 @@
 \chapter{Verifica}
 
 \section{Test del modello e dei servizi}
-Il modello, i servizi, il controller e la persistenza sono verificati con trentatré test JUnit 5: otto casi sul dominio, otto casi sui servizi applicativi, otto casi di consultazione/controller e nove test d'integrazione SQLite. I metodi hanno nomi descrittivi in italiano; le annotazioni \texttt{@DisplayName} forniscono una descrizione estesa negli ambienti compatibili. La prima tabella collega i test del dominio alle regole verificate:
+Il modello, i servizi, il controller e la persistenza sono verificati con quarantaquattro test JUnit 5: otto sul dominio, undici sui servizi, nove sul controller, dieci d’integrazione SQLite, tre sui riferimenti di riproduzione e tre sulla UI. I metodi hanno nomi descrittivi in italiano; le annotazioni \texttt{@DisplayName} forniscono una descrizione estesa negli ambienti compatibili. La prima tabella collega i test del dominio alle regole verificate:
 
 \begin{center}
 \small
@@ -33,7 +33,7 @@ Gli otto test del dominio sono stati superati senza errori o fallimenti. L'outpu
 
 \clearpage
 \section{Test dei servizi applicativi}
-Gli otto test applicativi usano repository in memoria e verificano le operazioni orchestrate da \texttt{CatalogService}, inclusa la creazione e modifica del profilo con conservazione delle preferenze:
+Gli undici test applicativi usano repository in memoria e verificano le operazioni orchestrate da \texttt{CatalogService}, inclusa la creazione e modifica del profilo con conservazione delle preferenze:
 \begin{center}
 \small
 \renewcommand{\arraystretch}{1.2}
@@ -60,11 +60,11 @@ Nomi di sezione equivalenti & Il servizio rifiuta una seconda sezione che differ
 \end{tabular}
 \end{center}
 
-Gli otto test di dominio e gli otto test di servizi sono stati eseguiti con Maven e superati senza errori o fallimenti. L'output console conserva il riepilogo standard di Maven/Surefire; i casi sono nominati nel codice e collegati ai vincoli in queste tabelle.
+Gli otto test di dominio e gli undici test di servizi sono stati eseguiti con Maven e superati senza errori o fallimenti. L'output console conserva il riepilogo standard di Maven/Surefire; i casi sono nominati nel codice e collegati ai vincoli in queste tabelle.
 
 \clearpage
 \section{Test funzionali della consultazione}
-Gli otto test di \texttt{FilmCatalogControllerTest} usano il controller come surrogato dell'interfaccia, con repository in memoria. I casi UC-C01--04 sono verificati indipendentemente da Swing e SQLite; il caso strutturale sulla proiezione controlla anche le politiche parametrizzabili del framework.
+I nove test di \texttt{FilmCatalogControllerTest} usano il controller come surrogato dell'interfaccia, con repository in memoria. I casi UC-C01--04 sono verificati indipendentemente da Swing e SQLite; il caso strutturale sulla proiezione controlla anche le politiche parametrizzabili del framework.
 
 \begin{center}
 \small
@@ -92,11 +92,11 @@ Proiezione parametrizzabile & Comparatore inverso e predicato sull'autore dimost
 \end{tabular}
 \end{center}
 
-Gli otto casi sono stati superati. Il test di controllo del catalogo filtrato confronta gli elementi risultanti, non il testo stampato dalla GUI.
+I nove casi sono stati superati. Il test di controllo del catalogo filtrato confronta gli elementi risultanti, non il testo stampato dalla GUI.
 
 \clearpage
 \section{Test d'integrazione della persistenza}
-I nove test d'integrazione usano file SQLite temporanei e gli adapter Hibernate insieme a \texttt{CatalogService}. Verificano i seguenti comportamenti:
+I dieci test d'integrazione usano file SQLite temporanei e gli adapter Hibernate insieme a \texttt{CatalogService}. Verificano i seguenti comportamenti:
 
 \begin{center}
 \small
@@ -126,7 +126,7 @@ Eliminazione di una sezione (UC-C04) & Dopo riapertura restano entrambi i media,
 \end{tabular}
 \end{center}
 
-La suite completa è stata eseguita con \texttt{mvn -o clean test}: trentatré test superati, nessun errore o fallimento.
+La suite completa è stata eseguita con \texttt{mvn -o clean test}: quarantaquattro test superati, nessun errore o fallimento.
 
 \clearpage
 \section{Verifica funzionale dell'interfaccia}
@@ -158,7 +158,7 @@ Navigazione e disposizione & I controlli mantengono le dimensioni al cambio di e
 
 \clearpage
 \section{Verifica grafica della consultazione}
-Il profilo Maven \texttt{catalog-demo} avvia la medesima interfaccia e gli stessi servizi con un nuovo SQLite isolato, popolato con due profili, nove film, cinque autori e cinque generi di esempio. Le locandine comprendono un'immagine orizzontale sintetica e immagini mancanti; i percorsi video sono fittizi. Il catalogo dell'utente non viene aperto dalla demo.
+Il profilo Maven \texttt{catalog-demo} avvia la medesima interfaccia e gli stessi servizi con un nuovo SQLite isolato, popolato con due profili, nove film, cinque autori e cinque generi di esempio. Le locandine comprendono un'immagine orizzontale sintetica e immagini mancanti; un percorso video identifica una clip sintetica H.264/AAC e gli altri sono volutamente assenti. Il catalogo dell'utente non viene aperto dalla demo.
 
 \begin{center}
 \small
@@ -181,3 +181,29 @@ Eliminazione di un genere (UC-C04) & Annullando la conferma di Avventura il gene
 \hline
 \end{tabular}
 \end{center}
+
+\section{Gestione dei contenuti: verifica di integrazione}
+Un ulteriore caso su SQLite crea un media, una sezione associata e un autore con opere; modifica titolo e nome mantenendo gli ID. Dopo riapertura conserva preferenze e associazioni; rimuovendo l'associazione autore il media conserva il genere. Il caso è stato superato. Nella demo isolata la modifica del titolo e la creazione di un autore sono state completate con Invio nel campo testuale.
+
+Il test dei consigliati verifica esclusione dei preferiti e dei duplicati, ordine, isolamento per profilo, visibilit\`a durante la ricerca e aggiornamento al variare delle preferenze. La prova SQLite di eliminazione di un genere verifica anche il gruppo Consigliati dopo riapertura. Nella demo, dopo aver associato Alba a Sole Rossi e confermato la riassegnazione, Alba compare nei consigliati insieme a Brina e Cielo. La scelta di due generi consecutivi mantiene aperto il menu; il riepilogo mostra entrambe le selezioni. La ricerca di Brina nel modal associa un film esistente, mentre il nome equivalente a Dramma viene rifiutato inline. La rimozione della locandina mantiene la posizione degli elementi del form. Il salvataggio senza titolo viene rifiutato.
+\section{Riuso, riproduzione e regressioni}
+\begin{center}\small
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{|p{5cm}|p{9cm}|}\hline
+\textbf{Caso} & \textbf{Risultato verificato} \\\hline
+Riuso del framework & Catalogo di narrativa con media \texttt{.txt}, autore e sezione; proiezione e preferenza ricostruite senza il controller film. \\\hline
+UC-G02, UC-G03: riferimenti mancanti & Nessuna scrittura parziale se un ID di media selezionato non esiste. \\\hline
+UC-G02: riassegnazione & Un autore perde l'opera riassegnata; il nuovo autore può dissociare una precedente opera senza perdita di sezioni o preferenze. \\\hline
+UC-R01: risoluzione file & URI di file con spazi e accenti; rifiuto di assente, directory, formato incompatibile e nullo. \\\hline
+UI: contrasto e dimensioni & Contrasto minimo 4,5:1 per palette e testo dei segnaposti; larghezza costante delle etichette variabili; formattazione temporale. \\\hline
+UC-R01: esecuzione manuale & Clip sintetica H.264/AAC di 20 secondi avviata dai dettagli; pausa, seek da 5 a 14 secondi, ripresa, fine e ripartenza da 0; chiusura con Esc e riapertura nello stesso processo. Film Brina privo di file produce un messaggio senza perdita di dati. \\\hline
+UC-C03, UC-C05: regressione & Modificando il cuore dell'autore dal dettaglio, Consigliati scompare se non rimangono autori preferiti; i media restano nei generi e Preferiti. \\\hline
+UC-G01--03: regressione grafica & Rimozione locandina non sposta il form, entrambe le etichette visibili; doppia selezione genere, ricerca e rimozione opere, conteggi generi e salvataggio di sezione con media esistente. \\\hline
+\end{tabular}\end{center}
+
+\textbf{Snippet di test strutturale e funzionale.} In \texttt{FilmPlaybackSourceTest} il caso negativo verifica il contratto senza inizializzare il decoder:
+\begin{verbatim}
+assertThrows(IllegalArgumentException.class,
+    () -> FilmPlaybackSource.resolve(temp.resolve("manca.mp4")));
+\end{verbatim}
+La prova funzionale con clip effettiva verifica invece rendering e transizioni della riproduzione. Non viene attribuita all'unit test la garanzia di decodifica di tutti i codec.

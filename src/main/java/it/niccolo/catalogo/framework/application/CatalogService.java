@@ -66,6 +66,20 @@ public final class CatalogService {
         return author;
     }
 
+    public CatalogAuthor saveAuthorWithMedia(CatalogAuthor author, java.util.Set<UUID> mediaIds) {
+        mediaIds.forEach(this::requireMedia);
+        authors.saveWithMedia(author, java.util.Set.copyOf(mediaIds));
+        return author;
+    }
+
+    public CatalogSection createSection(String name, java.util.Set<UUID> mediaIds) {
+        mediaIds.forEach(this::requireMedia);
+        CatalogSection section = CatalogSection.create(name);
+        if (sections.existsByName(section.name())) throw new DuplicateCatalogSectionNameException(section.name());
+        sections.saveWithMedia(section, java.util.Set.copyOf(mediaIds));
+        return section;
+    }
+
     public CatalogSection createSection(String name) {
         CatalogSection section = CatalogSection.create(name);
         if (sections.existsByName(section.name())) {

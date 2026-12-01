@@ -133,7 +133,7 @@ final class CatalogRowsPanel extends JPanel {
             heading.add(remove, BorderLayout.EAST);
         }
         JPanel divider = new JPanel();
-        divider.setBackground(UiTheme.HONEYDEW);
+        divider.setBackground(UiTheme.OUTLINE);
         divider.setPreferredSize(new Dimension(1, 1));
         heading.add(divider, BorderLayout.SOUTH);
         heading.setMaximumSize(new Dimension(Integer.MAX_VALUE, heading.getPreferredSize().height));

@@ -21,9 +21,11 @@ Media--autore & media: zero o uno; autore: zero o più & Identificatore autore f
 \end{tabular}
 \end{center}
 
+\begin{figure}[htbp]\centering\includegraphics[width=\textwidth]{figures/domain.pdf}\caption{Modello concettuale e attributi principali. Le associazioni sono rappresentate tramite UUID nel modello Java.}\label{fig:domain}\end{figure}
 \section{Servizi applicativi e repository}
 \texttt{CatalogService} coordina i casi d'uso senza accedere direttamente al database o a collezioni concrete. Le dipendenze dai profili, media, sezioni e autori sono espresse tramite interfacce repository; adattatori in memoria supportano le verifiche applicative e adattatori Hibernate realizzano la persistenza. Il servizio valida i riferimenti presenti e applica l'unicità delle sezioni. La cancellazione del profilo opera sul profilo e sulle sue preferenze, lasciando invariato il catalogo condiviso.
 
+\begin{figure}[htbp]\centering\includegraphics[width=\textwidth]{figures/services.pdf}\caption{Servizio, contratti repository e adattatori sostituibili; operazioni rappresentative.}\label{fig:services}\end{figure}
 \section{Proiezione di lettura e specializzazione}
 La consultazione richiede la risoluzione di riferimenti fra entità, ma non nuovi dati persistenti. Il servizio generico produce \texttt{CatalogOverview}, una proiezione immutabile che raccoglie il profilo, le sue preferenze per i media, le sezioni, i media non classificati e per ciascun media l'autore facoltativo e le sezioni associate. Le sezioni reali, comprese quelle vuote, conservano la propria identità. Il servizio accetta un comparatore testuale e un predicato sulle voci, così la stessa operazione sostiene diverse politiche di ordinamento e selezione senza dipendere dalla lingua o dal tipo di media.
 
@@ -47,12 +49,14 @@ Repository e adattatori & Caricare e salvare le entità e le associazioni attrav
 \end{tabular}
 \end{center}
 
+\begin{figure}[htbp]\centering\includegraphics[width=\textwidth]{figures/film-ui.pdf}\caption{Classi di collaborazione tra interfaccia e specializzazione. Il player usa solo il riferimento del media.}\label{fig:film-ui}\end{figure}
 \section{Vincoli rappresentati}
 I dati propri obbligatori sono: nome per profilo, autore e sezione; file e titolo per media. L'associazione all'autore è facoltativa. Descrizioni, fotografie e sezioni possono mancare. Le collezioni sono copiate e rese non modificabili dall'esterno. Il modello applica le invarianti locali; il servizio verifica le relazioni tra entità.
 
 Il servizio garantisce l'unicità dei nomi delle sezioni con una chiave normalizzata: Unicode NFC, confronto senza distinzione tra maiuscole/minuscole, spazi Unicode iniziali/finali ignorati e sequenze interne ridotte a uno. Gli accenti restano significativi.
 
 \section{Schema relazionale}
+\begin{figure}[htbp]\centering\includegraphics[width=\textwidth]{figures/database.pdf}\caption{Modello relazionale con chiavi e tabelle di associazione.}\label{fig:database}\end{figure}
 La persistenza traduce gli identificatori UUID e i percorsi dei file in valori testuali. Le relazioni molti-a-molti usano tabelle di collegamento con chiavi esterne. L'autore del media è rappresentato da una chiave esterna nullable; il database controlla comunque che l'autore esista quando il riferimento è presente.
 
 \begin{center}
@@ -65,11 +69,11 @@ La persistenza traduce gli identificatori UUID e i percorsi dei file in valori t
 \hline
 \shortstack[l]{\texttt{catalog\_}\\\texttt{profiles}} & id, name, photo\_path, avatar\_color & id chiave primaria; name obbligatorio \\
 \hline
-\shortstack[l]{\texttt{catalog\_}\\\texttt{authors}} & id, name, photo\_path, description & id chiave primaria; name obbligatorio \\
+\shortstack[l]{\texttt{catalog\_}\\\texttt{authors}} & id, name, photo\_path, avatar\_color, description & id chiave primaria; name obbligatorio \\
 \hline
 \shortstack[l]{\texttt{catalog\_}\\\texttt{sections}} & id, name, normalized\_name & id chiave primaria; normalized\_name univoco \\
 \hline
-\shortstack[l]{\texttt{catalog\_}\\\texttt{media}} & id, file\_path, title, description, cover\_path, author\_id & author\_id facoltativa e chiave esterna \\
+\shortstack[l]{\texttt{catalog\_}\\\texttt{media}} & id, file\_path, title, description, cover\_path, cover\_color, author\_id & author\_id facoltativa e chiave esterna \\
 \hline
 \shortstack[l]{\texttt{profile\_}\\\texttt{preferred\_}\\\texttt{media}} & profile\_id, media\_id & chiave primaria composta; entrambe chiavi esterne \\
 \hline
@@ -84,7 +88,12 @@ Le chiavi esterne SQLite sono attivate dalla connessione. Hibernate genera e agg
 
 La cancellazione di una sezione è definita come operazione del repository che comprende la rimozione dei suoi collegamenti media-sezione. Il vincolo di integrità richiede di rimuovere prima i collegamenti e poi la riga della sezione, senza propagare la cancellazione ai media. L'adattatore Hibernate effettua entrambe le operazioni in una transazione; l'adattatore in memoria condivide il repository media per rispettare lo stesso contratto.
 
+\begin{figure}[htbp]\centering\includegraphics[width=\textwidth]{figures/mapping.pdf}\caption{Classi degli adattatori Hibernate e oggetti mappati; il database centralizza la gestione delle sessioni e delle transazioni.}\label{fig:mapping}\end{figure}
 \section{Interfaccia di supporto}
-La schermata di selezione presenta i profili come avatar circolari in una fila centrata e una scheda con il simbolo «+» per la creazione. Creazione e modifica condividono una pagina con campo nome, scelta della foto o del colore segnaposto e azione di salvataggio; l'uscita dal form modificato richiede conferma. Il menu del profilo consente di modificare le impostazioni o uscire. La navigazione mostra i gruppi del catalogo in una pagina centrale con scorrimento verticale; le righe di locandine scorrono orizzontalmente. La ricerca agisce sulla stessa pagina. Cliccando una locandina si apre una scheda sovrapposta con i dati del film e i cuori per le preferenze. Il comando in basso a destra apre la griglia autori, di quattro schede per riga. «Aggiungi genere» apre un overlay dedicato che crea una sezione vuota e persistente, visibile nella navigazione al ritorno.
+La schermata di selezione presenta i profili come avatar circolari in una fila centrata e una scheda con il simbolo «+» per la creazione. Creazione e modifica condividono una pagina con campo nome, scelta della foto o del colore segnaposto e azione di salvataggio; l'uscita dal form modificato richiede conferma. Il menu del profilo consente di modificare le impostazioni o uscire. La navigazione mostra i gruppi del catalogo in una pagina centrale con scorrimento verticale; le righe di locandine scorrono orizzontalmente. La ricerca agisce sulla stessa pagina. Cliccando una locandina si apre una scheda sovrapposta con i dati del film e i cuori per le preferenze. Il comando in basso a destra apre la griglia autori, di quattro schede per riga. «Aggiungi genere» apre un overlay dedicato che crea una sezione persistente, facoltativamente associata a film esistenti, visibile nella navigazione al ritorno.
 
-Il tema usa colori pieni (Space Indigo, Dusk Blue e Honeydew), schede verticali 3:4 e avatar circolari con contorno nero. Margini, padding, raggi delle schede, pulsanti, barra ricerca e dettagli sono parametri condivisi in \texttt{UiMetrics}. Le forme a pillola e le icone vettoriali sono indipendenti dai glifi del font. Le schermate condividono la navigazione con mouse, frecce, Tab e Invio.
+Il tema usa una palette scura blu ardesia e superfici con sfumature leggere, testo chiaro e accento menta, schede verticali 3:4 e avatar circolari con contorno nero. Margini, padding, raggi delle schede, pulsanti, barra ricerca e dettagli sono parametri condivisi in \texttt{UiMetrics}. Le forme a pillola e le icone vettoriali sono indipendenti dai glifi del font. Le schermate condividono la navigazione con mouse, frecce, Tab e Invio.
+
+Il gruppo sintetico Consigliati viene derivato dal controller senza modificare lo schema: unisce i film classificati e non classificati, esclude quelli preferiti dal profilo e conserva quelli con un autore preferito. Rimuove i duplicati e ordina alfabeticamente. Il gruppo, privo di identificativo di sezione, compare solo se non vuoto e fuori dalla ricerca.
+\section{Confine di estensione del framework}
+Il riuso avviene per composizione: l'applicazione non introduce sottoclassi di media, autore e sezione né replica il loro stato. \texttt{CatalogService.browse} riceve le politiche di confronto e filtraggio come argomenti; un catalogo di racconti può usare un percorso \texttt{.txt}, una sezione Narrativa e un autore scrittore con gli stessi servizi. Il test \texttt{catalogoGenericoNonVincolatoAiFilm} esercita questo scenario con repository in memoria. Nell'istanza film, la scelta della locandina, delle categorie visibili, della ricerca e del decoder resta esterna. Il player riceve soltanto il percorso del media, lo converte in un URI locale e non scrive sul repository.

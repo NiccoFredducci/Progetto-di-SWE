@@ -48,6 +48,17 @@ public final class HibernateCatalogSectionRepository implements CatalogSectionRe
         });
     }
 
+    @Override public void saveWithMedia(CatalogSection section, java.util.Set<UUID> ids) {
+        database.write(session -> {
+            SectionEntity entity = new SectionEntity();
+            entity.id = section.id().toString(); entity.name = section.name();
+            entity.normalizedName = CatalogSection.normalizedName(section.name());
+            SectionEntity saved = session.merge(entity);
+            for (UUID id : ids) session.find(MediaEntity.class, id.toString()).sections.add(saved);
+            return null;
+        });
+    }
+
     @Override public void deleteById(UUID id) {
         database.write(session -> {
             SectionEntity section = session.find(SectionEntity.class, id.toString());

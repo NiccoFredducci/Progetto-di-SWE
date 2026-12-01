@@ -23,6 +23,10 @@ public final class InMemoryCatalogSectionRepository implements CatalogSectionRep
         return sections.values().stream().anyMatch(section -> CatalogSection.namesEqual(section.name(), name));
     }
     @Override public void save(CatalogSection section) { sections.put(section.id(), section); }
+    @Override public void saveWithMedia(CatalogSection section, java.util.Set<UUID> ids) {
+        save(section);
+        for (var item : media.findAll()) if (ids.contains(item.id())) media.save(item.withSection(section.id()));
+    }
     @Override public void deleteById(UUID id) {
         media.removeSection(id);
         sections.remove(id);

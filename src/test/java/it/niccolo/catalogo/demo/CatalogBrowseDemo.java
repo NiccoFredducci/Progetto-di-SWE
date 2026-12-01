@@ -24,6 +24,10 @@ public final class CatalogBrowseDemo {
         UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
         Path target = Files.createDirectories(Path.of("target"));
         Path directory = Files.createTempDirectory(target, "catalog-demo-");
+        try (var input = CatalogBrowseDemo.class.getResourceAsStream("/demo/film-demo.mp4")) {
+            if (input == null) throw new IllegalStateException("Video demo assente");
+            Files.copy(input, directory.resolve("video-dimostrativo.mp4"));
+        }
         Path cover = directory.resolve("locandina-orizzontale.png");
         BufferedImage image = new BufferedImage(600, 300, BufferedImage.TYPE_INT_RGB);
         Graphics2D g = image.createGraphics();
@@ -63,7 +67,7 @@ public final class CatalogBrowseDemo {
             film(catalog, directory, "Sole isolato", null, null, null);
             catalog.preferMedia(ada.id(), favorite.id());
             catalog.preferAuthor(ada.id(), sole);
-            SwingUtilities.invokeLater(() -> new CatalogApplicationWindow(catalog, database::close).setVisible(true));
+            SwingUtilities.invokeLater(() -> { DemoCapture.install(); new CatalogApplicationWindow(catalog, database::close).setVisible(true); });
         } catch (Exception exception) {
             database.close();
             throw exception;
@@ -72,8 +76,8 @@ public final class CatalogBrowseDemo {
 
     private static CatalogMedia film(CatalogService catalog, Path directory, String title, String description,
                                      Path cover, UUID author, UUID... sections) {
-        // The sample path represents a media file; viewing the video itself is outside this increment.
-        return catalog.addMedia(new CatalogMedia(UUID.randomUUID(), directory.resolve("video-dimostrativo.mp4"),
+        // The selected sample is playable; the others exercise missing-file feedback.
+        return catalog.addMedia(new CatalogMedia(UUID.randomUUID(), directory.resolve(title.equals("Zeta sole") ? "video-dimostrativo.mp4" : "video-assente.mp4"),
                 title, description, cover, author, Set.of(sections)));
     }
 }

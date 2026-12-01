@@ -5,19 +5,22 @@
 \usepackage[T1]{fontenc}
 \usepackage[italian]{babel}
 \usepackage{graphicx}
+\usepackage{float}
+\setcounter{tocdepth}{1}
+\setlength{\emergencystretch}{3em}
 \usepackage[hidelinks]{hyperref}
 \usepackage{geometry}
 \geometry{margin=2.5cm}
 
-\title{Catalogo multimediale locale}
-\author{Niccolò Fredducci}
-\date{\today}
+\title{\Large Università degli Studi di Firenze\\Ingegneria del Software (SWE)\\[1.2em]\Huge Catalogo multimediale locale\\[.5em]\large Framework riutilizzabile e istanza per film}
+\author{Niccolò Fredducci\\Docente: Prof. Enrico Vicario}
+\date{A.A. 2026/2027\\\today}
 
 \begin{document}
 \hypersetup{pageanchor=false}
 \maketitle
 \pagenumbering{roman}
-\tableofcontents
+\begingroup\footnotesize\linespread{0.95}\selectfont\tableofcontents\endgroup
 \clearpage
 \pagenumbering{arabic}
 \hypersetup{pageanchor=true}

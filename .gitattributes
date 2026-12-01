@@ -1,0 +1,4 @@
+# Never normalize line endings in reports or test media.
+*.pdf binary
+*.png binary
+*.mp4 binary

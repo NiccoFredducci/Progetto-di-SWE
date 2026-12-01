@@ -5,12 +5,40 @@ import java.awt.Font;
 import java.awt.GraphicsEnvironment;
 import java.util.concurrent.ThreadLocalRandom;
 
-/** Solid color palette and open-font selection used by the Swing screens. */
+/** Dark palette and contrast-aware surfaces and open-font selection used by the Swing screens. */
 public final class UiTheme {
-    public static final Color SPACE_INDIGO = new Color(0x2B2D42);
-    public static final Color DUSK_BLUE = new Color(0x325D76);
-    public static final Color HONEYDEW = new Color(0xF0FFF0);
-    public static final Color ERROR_RED = new Color(0xFF6B6B);
+    public static final Color SPACE_INDIGO = new Color(0x192536);
+    public static final Color DUSK_BLUE = new Color(0x29465B);
+    public static final Color HONEYDEW = new Color(0xF0F6FA);
+    public static final Color ERROR_RED = new Color(0xFF8F92);
+
+    public static final Color SURFACE_HIGHLIGHT = new Color(0x35586B);
+    public static final Color ACCENT = new Color(0x93E0D3);
+    public static final Color OUTLINE = new Color(0x829BAE);
+
+    /** Keep gradients shallow so foreground contrast remains consistent. */
+    static java.awt.Paint surfacePaint(int height) {
+        return new java.awt.GradientPaint(0, 0, SURFACE_HIGHLIGHT, 0, Math.max(height, 1), DUSK_BLUE);
+    }
+
+    static Color contrastingText(Color background) {
+        return contrastRatio(Color.WHITE, background) >= contrastRatio(Color.BLACK, background)
+                ? Color.WHITE : Color.BLACK;
+    }
+
+    static double contrastRatio(Color first, Color second) {
+        double a = luminance(first), b = luminance(second);
+        return (Math.max(a, b) + .05) / (Math.min(a, b) + .05);
+    }
+
+    private static double luminance(Color color) {
+        return .2126 * linear(color.getRed()) + .7152 * linear(color.getGreen()) + .0722 * linear(color.getBlue());
+    }
+
+    private static double linear(int value) {
+        double v = value / 255.0;
+        return v <= .04045 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4);
+    }
 
     private static final String FONT_FAMILY = findFont("Lato") ? "Lato" : Font.SANS_SERIF;
 

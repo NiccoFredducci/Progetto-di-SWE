@@ -43,6 +43,18 @@ public final class FilmCatalogController {
         if (!searching && !overview.favorites().isEmpty()) {
             rows.add(new Row("Preferiti", null, overview.favorites()));
         }
+        if (!searching) {
+            var profile = overview.profile();
+            var recommended = java.util.stream.Stream.concat(
+                    overview.groups().stream().flatMap(group -> group.entries().stream()),
+                    overview.unsectioned().stream())
+                    .filter(entry -> !profile.preferredMediaIds().contains(entry.media().id()))
+                    .filter(entry -> entry.author().map(a -> profile.preferredAuthorIds().contains(a.id())).orElse(false))
+                    .distinct()
+                    .sorted(Comparator.comparing((CatalogOverview.Entry entry) -> entry.media().title(), alphabeticalOrder())
+                            .thenComparing(entry -> entry.media().id())).toList();
+            if (!recommended.isEmpty()) rows.add(new Row("Consigliati", null, recommended));
+        }
         overview.groups().stream().filter(group -> !group.entries().isEmpty())
                 .forEach(group -> rows.add(new Row(group.section().name(), group.section().id(), group.entries())));
         if (!overview.unsectioned().isEmpty()) {

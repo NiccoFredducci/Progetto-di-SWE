@@ -18,7 +18,7 @@ final class RoundedCardPanel extends JPanel {
     @Override protected void paintComponent(Graphics graphics) {
         Graphics2D g = (Graphics2D) graphics.create();
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-        g.setColor(UiTheme.DUSK_BLUE);
+        g.setPaint(UiTheme.surfacePaint(getHeight()));
         int diameter = radius * 2;
         g.fillRoundRect(0, 0, getWidth() - 1, getHeight() - 1, diameter, diameter);
         g.dispose();
