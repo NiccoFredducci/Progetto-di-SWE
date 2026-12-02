@@ -51,11 +51,11 @@ def line(c, points, arrow=False, dashed=False, label=None, labelxy=None):
 def finish(c): c.showPage();c.save()
 
 # Use cases: a single actor, functions grouped by intended goal, no dependency inferred from code.
-c=start('use-cases', 900, 590)
-c.setStrokeColor(INK);c.rect(170,38,710,520);text(c,525,535,'Catalogo multimediale locale',17,True,True)
+c=start('use-cases', 900, 645)
+c.setStrokeColor(INK);c.rect(170,38,710,575);text(c,525,590,'Catalogo multimediale locale',17,True,True)
 # actor
 c.circle(78,345,15);c.line(78,330,78,277);c.line(51,310,105,310);c.line(78,277,55,247);c.line(78,277,101,247);text(c,78,225,'Utente',14,True,True)
-ucs=[('UC-P01  Gestire profilo', 350,470),('UC-C01  Consultare catalogo',350,380),('UC-C02  Cercare film',350,290),('UC-C03  Gestire preferenze',350,200),('UC-C05  Consultare consigliati',350,110),('UC-G01  Gestire film',700,470),('UC-G02  Gestire autore',700,380),('UC-G03  Creare genere',700,290),('UC-C04  Eliminare genere',700,200),('UC-R01  Riprodurre film',700,110)]
+ucs=[('UC-P01  Gestire profilo',350,530),('UC-C01  Consultare catalogo',350,448),('UC-C02  Cercare film',350,366),('UC-C03  Gestire preferenze',350,284),('UC-C05  Consultare consigliati',350,202),('UC-C06  Consultare autore',350,120),('UC-G01  Gestire film',700,530),('UC-G02  Gestire autore',700,448),('UC-G03  Creare genere',700,366),('UC-C04  Eliminare genere',700,284),('UC-R01  Riprodurre film',700,202)]
 # Lines fan from actor through left boundary; right-side goals use top/bottom elbow corridor
 for i,(label,x,y) in enumerate(ucs):
     if x==350: line(c,[(103,310),(x-145,y)])
@@ -125,21 +125,30 @@ text(c,450,179,'1 : N',11,center=True);text(c,690,337,'0..1 autore / N media',11
 finish(c)
 
 # Page navigation: routes between screens, arrows express next screen.
-c=start('navigation',900,460)
-box(c,35,300,200,65,'S1 - Profili',('Seleziona / +',),ACCENT)
-box(c,35,170,200,65,'S2 - Form profilo',('Crea / modifica',))
-box(c,350,300,200,65,'S3 - Catalogo',('Ricerca e gruppi',),ACCENT)
-box(c,350,170,200,65,'S4 - Dettaglio film',('Cuori, modifica, Play',))
-box(c,350,40,200,65,'S5 - Player',('Pausa, seek, volume',))
-box(c,665,365,200,65,'S6 - Form film',('Aggiungi / modifica',))
-box(c,665,255,200,65,'S7 - Form genere',('Nome e film esistenti',))
-box(c,665,145,200,65,'S8 - Griglia autori',('Cuori e matita',))
-box(c,665,35,200,65,'S9 - Form autore',('Nome, foto, opere',))
-line(c,[(235,331),(350,331)],True,label='selezione',labelxy=(292,340));line(c,[(135,300),(135,235)],True,label='+',labelxy=(145,263));line(c,[(350,307),(260,307),(260,202),(235,202)],True,label='impostazioni',labelxy=(301,215))
-line(c,[(450,300),(450,235)],True,label='film',labelxy=(475,264));line(c,[(450,170),(450,105)],True,label='Play',labelxy=(474,136))
-line(c,[(550,340),(607,340),(607,397),(665,397)],True);line(c,[(550,320),(665,287)],True);line(c,[(550,307),(620,307),(620,177),(665,177)],True)
-line(c,[(550,190),(594,190),(594,378),(665,378)],True);line(c,[(765,145),(765,100)],True)
-line(c,[(550,300),(575,300),(575,68),(665,68)],True);text(c,450,13,'Indietro o salvataggio: ritorno alla schermata chiamante; ricerca resta in S3.',11,center=True)
+c=start('navigation',900,505)
+box(c,35,390,200,65,'S1 - Profili',('Seleziona / +',),ACCENT)
+box(c,35,258,200,65,'S2 - Form profilo',('Crea / modifica',))
+box(c,35,122,200,65,'S7 - Form genere',('Nome e film esistenti',))
+box(c,350,390,200,65,'S3 - Catalogo',('Ricerca e gruppi',),ACCENT)
+box(c,350,232,200,65,'S4 - Dettaglio film',('Cuori, modifica, Play',))
+box(c,350,74,200,65,'S5 - Player',('Schermo intero / finestra',))
+box(c,665,425,200,65,'S6 - Form film',('Aggiungi / modifica',))
+box(c,665,300,200,65,'S8 - Griglia autori',('Tessere, cuori e matita',))
+box(c,665,180,200,65,'S10 - Dettaglio autore',('Ritratto, opere e generi',))
+box(c,665,54,200,65,'S9 - Form autore',('Nome, foto, opere',))
+line(c,[(235,425),(350,425)],True,label='selezione',labelxy=(292,437))
+line(c,[(135,390),(135,323)],True,label='+',labelxy=(147,354))
+line(c,[(350,400),(284,400),(284,292),(235,292)],True)
+line(c,[(358,390),(321,374),(321,150),(235,150)],True)
+line(c,[(450,390),(450,297)],True,label='film',labelxy=(475,342))
+line(c,[(450,232),(450,139)],True,label='Play',labelxy=(475,185))
+line(c,[(550,449),(665,449)],True)
+line(c,[(550,409),(581,409),(581,334),(665,334)],True)
+line(c,[(550,267),(620,267),(620,475),(665,475)],True)
+line(c,[(767,300),(767,245)],True,label='tessera',labelxy=(792,268))
+line(c,[(767,180),(767,119)],True)
+line(c,[(865,322),(881,322),(881,88),(865,88)],True)
+text(c,450,28,'Dal menu ciak si raggiungono S6, S7 e S9. Indietro chiude i dettagli e torna alla schermata di partenza.',11,center=True)
 finish(c)
 # Detailed collaboration: UI invokes the framework and specializes its read view.
 c=start('film-ui',900,500)
@@ -147,13 +156,13 @@ box(c,325,395,250,86,'CatalogApplicationWindow',('coordinates views and profile'
 box(c,32,260,250,93,'CatalogRowsPanel',('render rows / search','opens FilmDetailsOverlay'))
 box(c,325,260,250,93,'FilmDetailsOverlay',('shows Entry / toggle favorite','opens integrated playback'))
 box(c,618,260,250,93,'ContentEditorPanel',('builds media or author values','calls CatalogService'))
-box(c,32,100,250,96,'FilmCatalogController',('rows(profileId, query)','setFilmFavorite / setAuthorFavorite'),ACCENT)
-box(c,325,100,250,96,'FilmPlayerDialog',('open / dispose','hosts JFXPanel + MediaPlayer'))
+box(c,32,100,250,96,'FilmCatalogController',('rows(profileId, query)','authorDetails / setAuthorFavorite'),ACCENT)
+box(c,325,100,250,96,'FilmPlayerDialog',('toggleFullscreen / dispose','hosts JFXPanel + MediaPlayer'))
 box(c,618,100,250,96,'FilmPlaybackSource',('resolve(Path): URI','validates local playable reference'),ACCENT)
 line(c,[(378,395),(158,353)],True,True);line(c,[(450,395),(450,353)],True,True);line(c,[(525,395),(743,353)],True,True)
 line(c,[(157,260),(157,196)],True,True);line(c,[(325,302),(302,302),(302,150),(282,150)],True,True)
 line(c,[(450,260),(450,196)],True,True);line(c,[(575,147),(618,147)],True,True)
-text(c,450,42,'Il controller usa CatalogService e FilmSearchQuery; il decoder non e una porta del framework.',12,center=True)
+text(c,450,42,'AuthorDetailsOverlay legge authorDetails. Il controller usa CatalogService e FilmSearchQuery.',12,center=True)
 finish(c)
 
 # Mapping responsibility: split Java domain values and persistence entities.

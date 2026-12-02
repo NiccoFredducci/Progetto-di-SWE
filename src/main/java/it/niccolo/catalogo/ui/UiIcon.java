@@ -11,7 +11,8 @@ import javax.swing.Icon;
 
 /** Small vector icons: their appearance does not depend on installed font glyphs. */
 final class UiIcon implements Icon {
-    enum Shape { BACK, PROFILE, SEARCH, CLAPPER, DIRECTOR, CLOSE, HEART, HEART_FILLED, EDIT, PLAY, MINUS, SETTINGS, EXIT, GENRE }
+    enum Shape { BACK, PROFILE, SEARCH, CLAPPER, AUTHORS, CLOSE, HEART, HEART_FILLED, EDIT, PLAY,
+        MINUS, SETTINGS, EXIT, GENRE, FULLSCREEN, RESTORE, CHECKED, UNCHECKED }
 
     private final Shape shape;
     private final int size;
@@ -28,7 +29,11 @@ final class UiIcon implements Icon {
     static UiIcon search() { return search(UiTheme.HONEYDEW); }
     static UiIcon search(Color color) { return new UiIcon(Shape.SEARCH, 22, color); }
     static UiIcon clapper() { return new UiIcon(Shape.CLAPPER, 26, UiTheme.HONEYDEW); }
-    static UiIcon director() { return new UiIcon(Shape.DIRECTOR, 24, UiTheme.HONEYDEW); }
+    static UiIcon authors() { return new UiIcon(Shape.AUTHORS, 24, UiTheme.HONEYDEW); }
+    static UiIcon fullscreen(boolean active) { return new UiIcon(active ? Shape.RESTORE : Shape.FULLSCREEN, 20, UiTheme.HONEYDEW); }
+    static UiIcon checkbox(boolean checked) {
+        return new UiIcon(checked ? Shape.CHECKED : Shape.UNCHECKED, 16, UiTheme.HONEYDEW);
+    }
     static UiIcon close(Color color) { return new UiIcon(Shape.CLOSE, 18, color); }
     static UiIcon heart(boolean filled) { return new UiIcon(filled ? Shape.HEART_FILLED : Shape.HEART, 22, UiTheme.HONEYDEW); }
     static UiIcon edit() { return new UiIcon(Shape.EDIT, 20, UiTheme.HONEYDEW); }
@@ -117,15 +122,28 @@ final class UiIcon implements Icon {
                 g.drawLine(size / 3, 3, size / 2, topHeight - 2);
                 g.drawLine(size * 2 / 3, 3, size * 5 / 6, topHeight - 2);
             }
-            case DIRECTOR -> {
-                g.drawOval(size / 3, 1, size / 3, size / 3);
-                g.draw(new Arc2D.Double(2, size / 2, size - 4, size / 2 - 1, 0, 180, Arc2D.OPEN));
-                int boardY = size / 3;
-                g.drawLine(size / 5, boardY + 1, size * 4 / 5, boardY + 1);
-                g.drawLine(size / 4, boardY - 3, size * 3 / 4, boardY - 3);
-                g.drawLine(size / 4, boardY - 3, size / 3, boardY + 1);
-                g.drawLine(size / 2, boardY - 3, size * 7 / 12, boardY + 1);
-                g.drawLine(size * 3 / 4, boardY - 3, size * 5 / 6, boardY + 1);
+            case AUTHORS -> {
+                g.drawOval(5, 3, 7, 7);
+                g.draw(new Arc2D.Double(2, 13, 13, 12, 0, 180, Arc2D.OPEN));
+                g.draw(new Arc2D.Double(13, 3, 7, 7, -114, 228, Arc2D.OPEN));
+                g.draw(new Arc2D.Double(12, 13, 10, 12, 0, 83, Arc2D.OPEN));
+            }
+            case FULLSCREEN, RESTORE -> {
+                boolean inside = shape == Shape.RESTORE;
+                int corner = inside ? 7 : 3;
+                int tip = inside ? 3 : 7;
+                for (int i = 0; i < 4; i++) {
+                    g.drawLine(corner, corner, tip, corner);
+                    g.drawLine(corner, corner, corner, tip);
+                    g.rotate(Math.PI / 2, size / 2.0, size / 2.0);
+                }
+            }
+            case CHECKED, UNCHECKED -> {
+                g.drawRoundRect(2, 2, 12, 12, 4, 4);
+                if (shape == Shape.CHECKED) {
+                    g.drawLine(5, 8, 7, 10);
+                    g.drawLine(7, 10, 11, 6);
+                }
             }
         }
         g.dispose();

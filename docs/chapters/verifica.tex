@@ -1,7 +1,7 @@
 \chapter{Verifica}
 
 \section{Test del modello e dei servizi}
-Il modello, i servizi, il controller e la persistenza sono verificati con quarantaquattro test JUnit 5: otto sul dominio, undici sui servizi, nove sul controller, dieci d’integrazione SQLite, tre sui riferimenti di riproduzione e tre sulla UI. I metodi hanno nomi descrittivi in italiano; le annotazioni \texttt{@DisplayName} forniscono una descrizione estesa negli ambienti compatibili. La prima tabella collega i test del dominio alle regole verificate:
+La suite JUnit 5 comprende 45 test. Otto verificano il dominio, undici i servizi, dieci il controller, dieci l'integrazione con SQLite, tre i riferimenti di riproduzione e tre la UI. I metodi hanno nomi descrittivi in italiano e le annotazioni \texttt{@DisplayName} espongono le descrizioni del caso. La tabella collega i test del dominio alle rispettive regole.
 
 \begin{center}
 \small
@@ -126,7 +126,7 @@ Eliminazione di una sezione (UC-C04) & Dopo riapertura restano entrambi i media,
 \end{tabular}
 \end{center}
 
-La suite completa è stata eseguita con \texttt{mvn -o clean test}: quarantaquattro test superati, nessun errore o fallimento.
+La suite completa è stata eseguita con \texttt{mvn -o clean test}. Sono passati tutti i 45 test.
 
 \clearpage
 \section{Verifica funzionale dell'interfaccia}
@@ -167,7 +167,7 @@ Il profilo Maven \texttt{catalog-demo} avvia la medesima interfaccia e gli stess
 \hline
 \textbf{Caso di prova} & \textbf{Esito osservato} \\
 \hline
-Consultazione per profilo (UC-C01) & Ada vede Preferiti con Zeta sole; Bruno vede gli stessi generi e film senza il gruppo Preferiti. I generi vuoti Animazione e Western sono in fondo, dopo Senza genere. Un genere appena creato compare nell'ordine previsto. \\
+Consultazione per profilo (UC-C01) & Ada vede Preferiti con Zeta sole dopo Senza genere e prima dei generi vuoti. Bruno accede agli stessi generi e film. Il gruppo Preferiti compare solo quando contiene film per il profilo attivo. \\
 \hline
 Ricerca e ripristino (UC-C02) & Sole ordina Dramma come Asole, Zeta sole, Brina, Cielo, Alba. Due spazi in Zeta sole e Sólé, ZÉTA trovano Zeta sole; i comandi meno scompaiono durante la ricerca. La X ripristina la vista dall'inizio. \\
 \hline
@@ -199,6 +199,16 @@ UI: contrasto e dimensioni & Contrasto minimo 4,5:1 per palette e testo dei segn
 UC-R01: esecuzione manuale & Clip sintetica H.264/AAC di 20 secondi avviata dai dettagli; pausa, seek da 5 a 14 secondi, ripresa, fine e ripartenza da 0; chiusura con Esc e riapertura nello stesso processo. Film Brina privo di file produce un messaggio senza perdita di dati. \\\hline
 UC-C03, UC-C05: regressione & Modificando il cuore dell'autore dal dettaglio, Consigliati scompare se non rimangono autori preferiti; i media restano nei generi e Preferiti. \\\hline
 UC-G01--03: regressione grafica & Rimozione locandina non sposta il form, entrambe le etichette visibili; doppia selezione genere, ricerca e rimozione opere, conteggi generi e salvataggio di sezione con media esistente. \\\hline
+\end{tabular}\end{center}
+
+\begin{center}\small
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{|p{5cm}|p{9cm}|}\hline
+\textbf{Caso} & \textbf{Risultato verificato} \\\hline
+UC-C06: opere e generi & Il test del controller conta un film in ciascun genere associato, ordina le parità per nome e ricalcola dopo la cancellazione di un genere. Nella demo, Sole Rossi mostra tre opere e i generi Dramma (3) e Avventura (1). \\\hline
+UC-G02, UC-G03: risultati & Un clic su Alba aggiunge il titolo alla selezione nel form autore. Nel modale del genere un clic su Brina aggiunge il film e il salvataggio registra l'associazione nel database dimostrativo. \\\hline
+UC-R01: schermo intero & La clip 16:9 riempie il monitor. Una clip di prova 4:3 su monitor 1920\,$\times$\,1080 mostra due fasce nere laterali. I comandi scompaiono e il mouse li riattiva. Esc ripristina la finestra del player. Nella finestra principale F11 conserva le modifiche in corso nel form film. \\\hline
+UC-R01: ripartenza & Su Windows la clip parte da zero e, dopo il completamento, Riproduci la riavvia da zero nella stessa finestra. Dopo il secondo completamento lo spostamento della barra mostra il fotogramma a circa 9 secondi in pausa. Riproduci riprende da quel punto. \\\hline
 \end{tabular}\end{center}
 
 \textbf{Snippet di test strutturale e funzionale.} In \texttt{FilmPlaybackSourceTest} il caso negativo verifica il contratto senza inizializzare il decoder:

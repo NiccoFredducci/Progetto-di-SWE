@@ -58,10 +58,12 @@ final class AvatarView extends JComponent {
         super.paintComponent(graphics);
         Graphics2D g = (Graphics2D) graphics.create();
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-        int side = Math.min(getWidth(), getHeight());
-        double x = (getWidth() - side) / 2.0;
-        double y = (getHeight() - side) / 2.0;
-        g.setClip(new Ellipse2D.Double(x, y, side, side));
+        int side = Math.min(getWidth(), getHeight()) - 1;
+        if (side <= 0) { g.dispose(); return; }
+        double x = (getWidth() - 1 - side) / 2.0;
+        double y = (getHeight() - 1 - side) / 2.0;
+        java.awt.Shape clip = g.getClip();
+        g.clip(new Ellipse2D.Double(x, y, side, side));
         g.setColor(placeholderColor);
         g.fill(new Ellipse2D.Double(x, y, side, side));
         if (image != null) {
@@ -81,7 +83,7 @@ final class AvatarView extends JComponent {
             int textY = (int) Math.round(y + (side - metrics.getHeight()) / 2.0) + metrics.getAscent();
             g.drawString(visible, textX, textY);
         }
-        g.setClip(null);
+        g.setClip(clip);
         g.setColor(Color.BLACK);
         g.setStroke(new BasicStroke(UiMetrics.AVATAR_OUTLINE_THICKNESS));
         double inset = UiMetrics.AVATAR_OUTLINE_THICKNESS / 2.0;

@@ -42,7 +42,7 @@ class FilmCatalogControllerTest {
         assertFalse(names(controller.rows(other, "")).contains("Consigliati"));
         assertFalse(names(controller.rows(profile, "Alba")).contains("Consigliati"));
         controller.setFilmFavorite(profile, first.id(), true);
-        assertEquals(List.of("Zeta"), titles(controller.rows(profile, "").get(1)));
+        assertEquals(List.of("Zeta"), titles(controller.rows(profile, "").getFirst()));
         controller.setFilmFavorite(profile, second.id(), true);
         assertFalse(names(controller.rows(profile, "")).contains("Consigliati"));
         controller.setFilmFavorite(profile, second.id(), false);
@@ -50,7 +50,7 @@ class FilmCatalogControllerTest {
         assertFalse(names(controller.rows(profile, "")).contains("Consigliati"));
     }
     @Test
-    @DisplayName("Preferiti, generi popolati, film senza genere e generi vuoti hanno il giusto ordine")
+    @DisplayName("I preferiti seguono i gruppi di film e precedono tutti i generi vuoti")
     void gruppiETitoliOrdinati() {
         UUID emptyZ = catalog.createSection("Western").id();
         UUID action = catalog.createSection("Azione").id();
@@ -64,20 +64,47 @@ class FilmCatalogControllerTest {
         controller.setFilmFavorite(profile, a.id(), true);
 
         var rows = controller.rows(profile, "");
-        assertEquals(List.of("Preferiti", "Azione", "Dramma", "Senza genere", "Animazione", "Western"), names(rows));
-        assertNull(rows.get(0).sectionId());
-        assertEquals(action, rows.get(1).sectionId());
-        assertEquals(drama, rows.get(2).sectionId());
+        assertEquals(List.of("Azione", "Dramma", "Senza genere", "Preferiti", "Animazione", "Western"), names(rows));
+        assertEquals(action, rows.get(0).sectionId());
+        assertEquals(drama, rows.get(1).sectionId());
+        assertNull(rows.get(2).sectionId());
         assertNull(rows.get(3).sectionId());
         assertEquals(emptyA, rows.get(4).sectionId());
         assertEquals(emptyZ, rows.get(5).sectionId());
         assertEquals(List.of("alba", "Zeta"), titles(rows.get(0)));
-        assertEquals(List.of("alba", "Zeta"), titles(rows.get(1)));
-        assertEquals(List.of("alba", "Éclissi", "Zeta"), titles(rows.get(2)));
-        assertEquals(List.of("Solo"), titles(rows.get(3)));
+        assertEquals(List.of("alba", "Éclissi", "Zeta"), titles(rows.get(1)));
+        assertEquals(List.of("Solo"), titles(rows.get(2)));
+        assertEquals(List.of("alba", "Zeta"), titles(rows.get(3)));
         assertTrue(rows.get(4).films().isEmpty());
         assertTrue(rows.get(5).films().isEmpty());
         assertEquals(List.of("Azione", "Dramma", "Senza genere", "Animazione", "Western"), names(controller.rows(other, "")));
+    }
+
+    @Test
+    @DisplayName("I dettagli autore contano un film in ogni suo genere e ordinano per conteggio e nome")
+    void dettagliAutoreDalleAssociazioni() {
+        UUID author = catalog.addAuthor(CatalogAuthor.create("Autrice")).id();
+        UUID otherAuthor = catalog.addAuthor(CatalogAuthor.create("Autore senza opere")).id();
+        UUID drama = catalog.createSection("Dramma").id();
+        UUID action = catalog.createSection("Azione").id();
+        UUID science = catalog.createSection("Fantascienza").id();
+        catalog.createSection("Western");
+        var dawn = film("Alba", null, author, drama, science);
+        var night = film("Notte", null, author, drama, action);
+        var dusk = film("Vespro", null, author);
+        film("Altro", null, null, action);
+
+        var details = controller.authorDetails(author);
+        assertEquals(List.of(dawn, night, dusk), details.films());
+        assertEquals(List.of("Dramma", "Azione", "Fantascienza"),
+                details.genres().stream().map(count -> count.genre().name()).toList());
+        assertEquals(List.of(2, 1, 1), details.genres().stream().map(FilmCatalogController.GenreCount::filmCount).toList());
+        assertTrue(controller.authorDetails(otherAuthor).films().isEmpty());
+        assertTrue(controller.authorDetails(otherAuthor).genres().isEmpty());
+
+        controller.deleteSection(drama);
+        assertEquals(List.of("Azione", "Fantascienza"), controller.authorDetails(author).genres().stream()
+                .map(count -> count.genre().name()).toList());
     }
 
     @Test
@@ -153,9 +180,9 @@ class FilmCatalogControllerTest {
         controller.deleteSection(drama);
         controller.deleteSection(empty);
         var rows = controller.rows(profile, "");
-        assertEquals(List.of("Preferiti", "Avventura", "Senza genere"), names(rows));
-        assertEquals(List.of("Solo"), titles(rows.getFirst()));
-        assertEquals(List.of("Due"), titles(rows.get(1)));
+        assertEquals(List.of("Avventura", "Senza genere", "Preferiti"), names(rows));
+        assertEquals(List.of("Due"), titles(rows.getFirst()));
+        assertEquals(List.of("Solo"), titles(rows.get(1)));
         assertEquals(List.of("Solo"), titles(rows.getLast()));
         assertEquals(Set.of(adventure), catalog.media().stream().filter(m -> m.id().equals(shared.id())).findFirst().orElseThrow().sectionIds());
         assertEquals(2, catalog.media().size());
@@ -170,7 +197,7 @@ class FilmCatalogControllerTest {
         var movie = film("Film", null, author);
         controller.setFilmFavorite(profile, movie.id(), true);
         controller.setAuthorFavorite(profile, author, true);
-        assertEquals(List.of("Preferiti", "Senza genere"), names(controller.rows(profile, "")));
+        assertEquals(List.of("Senza genere", "Preferiti"), names(controller.rows(profile, "")));
         assertEquals(List.of("Senza genere"), names(controller.rows(other, "")));
         assertEquals(Set.of(author), controller.profile(profile).preferredAuthorIds());
         assertTrue(controller.profile(other).preferredAuthorIds().isEmpty());

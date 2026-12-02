@@ -30,7 +30,7 @@ I casi d'uso sono identificati dai codici del diagramma; i passi alternativi ric
 \begin{enumerate}
 \setlength{\itemsep}{2pt}
 \item Il controller richiede la proiezione del catalogo al servizio, che risolve media, sezioni, autori e preferenze.
-\item L'interfaccia presenta i gruppi ordinati: Preferiti, Consigliati, generi popolati, Senza genere, generi vuoti (fig.~\ref{fig:catalogo}).
+\item L'interfaccia mostra nell'ordine Consigliati, generi popolati, Senza genere, Preferiti e generi vuoti (fig.~\ref{fig:catalogo}).
 \item L'utente apre il dettaglio di un film (fig.~\ref{fig:dettaglio}); consulta titolo, descrizione, autore e generi.
 \end{enumerate}
 \textbf{Alternative:} 2a. Gruppo sintetico senza elementi: omesso. 2b. Sezione vuota: rimane in fondo. 3a. Foto o copertina mancante: segnaposto. \textbf{Postcondizione:} nessuna modifica persistente. \textbf{Verifica:} FilmCatalogControllerTest (gruppi e ordinamento), integrazione consultazione.
@@ -51,7 +51,7 @@ I casi d'uso sono identificati dai codici del diagramma; i passi alternativi ric
 \textbf{Livello:} user goal. \textbf{Attore:} utente con profilo attivo. \textbf{Precondizione:} film o autore esistente.
 \begin{enumerate}
 \setlength{\itemsep}{2pt}
-\item L'utente apre un film (S4, fig.~\ref{fig:dettaglio}) o la griglia autori (S8, fig.~\ref{fig:autori}).
+\item L'utente apre un film (S4, fig.~\ref{fig:dettaglio}), la griglia autori (S8, fig.~\ref{fig:autori}) o la scheda autore (S10, fig.~\ref{fig:dettaglio-autore}).
 \item Attiva il cuore di film o autore; il controller invoca il servizio generico.
 \item Il servizio aggiorna la relazione personale; l'interfaccia aggiorna il cuore e i gruppi derivati.
 \end{enumerate}
@@ -65,7 +65,7 @@ I casi d'uso sono identificati dai codici del diagramma; i passi alternativi ric
 \setlength{\itemsep}{2pt}
 \item Il controller legge gli autori preferiti e i media preferiti dal profilo.
 \item Unisce le voci del catalogo, eliminando duplicati, film già preferiti e film senza autore preferito.
-\item Mostra il gruppo Consigliati dopo Preferiti, in ordine alfabetico (fig.~\ref{fig:catalogo}).
+\item Mostra il gruppo Consigliati in cima, con i film in ordine alfabetico (fig.~\ref{fig:catalogo}).
 \end{enumerate}
 \textbf{Alternative:} 2a. Nessuna opera idonea: il gruppo è assente. 3a. Ricerca attiva: il gruppo è assente. \textbf{Postcondizione:} nessuna nuova entità o relazione persistente. \textbf{Verifica:} FilmCatalogControllerTest.consigliati; prova ORM dopo cancellazione di genere.
 
@@ -85,7 +85,7 @@ I casi d'uso sono identificati dai codici del diagramma; i passi alternativi ric
 \textbf{Livello:} user goal. \textbf{Attore:} utente. \textbf{Precondizione:} profilo attivo.
 \begin{enumerate}
 \setlength{\itemsep}{2pt}
-\item L'utente apre il form S9 dal menu ciak o dalla matita nella griglia (S8, fig.~\ref{fig:autori}).
+\item L'utente apre il form S9 dal menu ciak, dalla matita nella griglia (S8, fig.~\ref{fig:autori}) o dal dettaglio di un autore.
 \item Compila il nome, foto e descrizione facoltativi, e cerca opere esistenti (fig.~\ref{fig:autore-editor}).
 \item In base alle opere selezionate il sistema calcola i generi per numero decrescente di film e nome alfabetico.
 \item Salva autore e associazioni in un'unica operazione applicativa.
@@ -99,7 +99,7 @@ I casi d'uso sono identificati dai codici del diagramma; i passi alternativi ric
 \begin{enumerate}
 \setlength{\itemsep}{2pt}
 \item L'utente apre l'overlay S7 (fig.~\ref{fig:genere-editor}).
-\item Inserisce il nome della sezione e facoltativamente associa film esistenti.
+\item Inserisce il nome della sezione. Può cercare film esistenti e selezionarli con mouse o tastiera nel menu ancorato al campo.
 \item Salva la sezione e le associazioni con un'unica operazione.
 \end{enumerate}
 \textbf{Alternative:} 2a. Nome vuoto o equivalente a uno esistente: errore inline; mantiene gli altri dati. 2b. Indietro, Esc o clic esterno: annulla senza conferma. \textbf{Postcondizione:} sezione presente nel catalogo, anche se vuota. \textbf{Verifica:} test normalizzazione e riferimenti, test ORM di unicità.
@@ -116,17 +116,34 @@ I casi d'uso sono identificati dai codici del diagramma; i passi alternativi ric
 \textbf{Alternative:} 2a. Conferma annullata: nessuna modifica. 3a. Errore di scrittura: transazione annullata. \textbf{Postcondizione:} genere rimosso; media, preferenze, autore e altri generi conservati. \textbf{Verifica:} test controller e integrazione cancellazione sezione.
 
 \clearpage
+\subsection{UC-C06 -- Consultare un autore}
+\textbf{Attore:} utente. \textbf{Precondizione:} griglia Autori aperta (S8).
+\begin{enumerate}
+\setlength{\itemsep}{2pt}
+\item L'utente seleziona la tessera di un autore con un clic o con Invio.
+\item Il controller interroga il servizio del catalogo per risolvere le opere e i generi associati.
+\item La scheda S10 mostra il ritratto a sinistra e, a destra, nome, descrizione, elenco alfabetico delle opere e conteggio dei film per genere.
+\end{enumerate}
+\textbf{Alternative:} Il ritratto assume la forma di segnaposto se manca la foto. La scheda indica quando mancano descrizione, opere o generi. \textbf{Postcondizione:} la consultazione lascia intatti i dati. \textbf{Verifica:} test del controller sui conteggi e prova dalla griglia.
+\begin{figure}[H]\centering\includegraphics[width=.84\textwidth]{figures/dettaglio-autore.png}\caption{S10. Opere e conteggi di un autore nel catalogo dimostrativo.}\label{fig:dettaglio-autore}\end{figure}
+
+\clearpage
 \subsection{UC-R01 -- Riprodurre film}
 \textbf{Livello:} user goal. \textbf{Attore:} utente. \textbf{Precondizione:} dettaglio del film aperto (S4).
 \begin{enumerate}
 \setlength{\itemsep}{2pt}
 \item L'utente attiva Play sotto la locandina.
-\item La specializzazione verifica il riferimento al file locale e apre il player S5 (fig.~\ref{fig:player}).
-\item Il player decodifica il video; l'utente può mettere in pausa, riprendere, spostarsi nella riproduzione, regolare il volume e ripartire dopo la fine.
-\item Indietro, Esc o chiusura del dialogo liberano la risorsa e riportano al dettaglio.
+\item La specializzazione verifica il file locale e apre il player S5 a schermo intero.
+\item Il player adatta il video al monitor mantenendo le proporzioni. I comandi per pausa, posizione e volume compaiono quando l'utente interagisce e si nascondono dopo 2,5 secondi di inattività.
+\item Esc o F11 riportano alla finestra del player (fig.~\ref{fig:player}). Indietro o Esc da questa finestra chiudono la riproduzione e riportano al dettaglio.
 \end{enumerate}
 \textbf{Alternative:} 2a. Percorso mancante o inaccessibile, estensione non supportata: messaggio, nessuna modifica al catalogo. 3a. Decoder segnala errore: rimane possibile tornare indietro. \textbf{Postcondizione:} nessuna modifica al file, al modello o alle preferenze. \textbf{Verifica:} FilmPlaybackSourceTest; prova funzionale di riproduzione su MP4 H.264/AAC e file mancante.
-\begin{figure}[H]\centering\includegraphics[width=.9\textwidth]{figures/player.png}\caption{S5: clip sintetica nel player integrato, con comandi locali. La decodifica non fa parte del modello generico.}\label{fig:player}\end{figure}
+\begin{figure}[H]
+\centering
+\includegraphics[width=.49\textwidth]{figures/player-fullscreen.png}\hfill
+\includegraphics[width=.49\textwidth]{figures/player.png}
+\caption{S5. Clip di prova 4:3 a schermo intero su monitor 16:9 e clip della demo nella finestra del player.}\label{fig:player}
+\end{figure}
 
 \section{Navigazione}
-\begin{figure}[H]\centering\includegraphics[width=\textwidth]{figures/navigation.pdf}\caption{Navigazione tra le schermate S1--S9. Le figure precedenti sono catture della GUI avviata su dati dimostrativi, non mockup sintetici.}\label{fig:navigation}\end{figure}
+\begin{figure}[H]\centering\includegraphics[width=\textwidth]{figures/navigation.pdf}\caption{Navigazione tra le schermate S1--S10. Le schermate precedenti sono state acquisite dalla demo.}\label{fig:navigation}\end{figure}

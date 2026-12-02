@@ -3,12 +3,16 @@ package it.niccolo.catalogo.film.application;
 import it.niccolo.catalogo.framework.application.CatalogOverview;
 import it.niccolo.catalogo.framework.application.CatalogService;
 import it.niccolo.catalogo.framework.domain.CatalogAuthor;
+import it.niccolo.catalogo.framework.domain.CatalogMedia;
 import it.niccolo.catalogo.framework.domain.CatalogProfile;
+import it.niccolo.catalogo.framework.domain.CatalogSection;
 import java.text.Collator;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
 import java.util.function.Predicate;
 
@@ -21,6 +25,34 @@ public final class FilmCatalogController {
     /** A null section ID identifies a synthetic group, not a catalog section. */
     public record Row(String name, UUID sectionId, List<CatalogOverview.Entry> films) {
         public Row { films = List.copyOf(films); }
+    }
+
+    public record GenreCount(CatalogSection genre, int filmCount) { }
+
+    public record AuthorDetails(List<CatalogMedia> films, List<GenreCount> genres) {
+        public AuthorDetails {
+            films = List.copyOf(films);
+            genres = List.copyOf(genres);
+        }
+    }
+
+    public AuthorDetails authorDetails(UUID authorId) {
+        List<CatalogMedia> films = catalog.mediaByAuthor(authorId).stream()
+                .sorted(Comparator.comparing(CatalogMedia::title, alphabeticalOrder())
+                        .thenComparing(CatalogMedia::id)).toList();
+        return new AuthorDetails(films, genreCounts(films, catalog.sections()));
+    }
+
+    public static List<GenreCount> genreCounts(List<CatalogMedia> films, List<CatalogSection> sections) {
+        Map<UUID, Integer> counts = new HashMap<>();
+        for (CatalogMedia film : films) {
+            for (UUID sectionId : film.sectionIds()) counts.merge(sectionId, 1, Integer::sum);
+        }
+        return sections.stream().filter(section -> counts.containsKey(section.id()))
+                .map(section -> new GenreCount(section, counts.get(section.id())))
+                .sorted(Comparator.comparingInt(GenreCount::filmCount).reversed()
+                        .thenComparing(count -> count.genre().name(), alphabeticalOrder())
+                        .thenComparing(count -> count.genre().id())).toList();
     }
 
     public List<Row> rows(UUID profileId, String query) {
@@ -40,9 +72,6 @@ public final class FilmCatalogController {
     private List<Row> rows(UUID profileId, Predicate<CatalogOverview.Entry> matches, boolean searching) {
         CatalogOverview overview = catalog.browse(profileId, alphabeticalOrder(), matches);
         List<Row> rows = new ArrayList<>();
-        if (!searching && !overview.favorites().isEmpty()) {
-            rows.add(new Row("Preferiti", null, overview.favorites()));
-        }
         if (!searching) {
             var profile = overview.profile();
             var recommended = java.util.stream.Stream.concat(
@@ -61,6 +90,7 @@ public final class FilmCatalogController {
             rows.add(new Row("Senza genere", null, overview.unsectioned()));
         }
         if (!searching) {
+            if (!overview.favorites().isEmpty()) rows.add(new Row("Preferiti", null, overview.favorites()));
             overview.groups().stream().filter(group -> group.entries().isEmpty())
                     .forEach(group -> rows.add(new Row(group.section().name(), group.section().id(), group.entries())));
         }

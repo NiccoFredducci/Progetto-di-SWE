@@ -3,12 +3,19 @@ package it.niccolo.catalogo.ui;
 import it.niccolo.catalogo.framework.application.CatalogService;
 import it.niccolo.catalogo.framework.application.CatalogOverview;
 import it.niccolo.catalogo.film.application.FilmCatalogController;
+import it.niccolo.catalogo.framework.domain.CatalogAuthor;
 import it.niccolo.catalogo.framework.domain.CatalogProfile;
 import java.awt.BorderLayout;
+import java.awt.Component;
 import java.awt.Dimension;
+import java.awt.KeyboardFocusManager;
+import java.awt.Rectangle;
 import java.util.Objects;
 import javax.swing.BorderFactory;
 import javax.swing.JFrame;
+import javax.swing.JComponent;
+import javax.swing.KeyStroke;
+import javax.swing.SwingUtilities;
 
 import javax.swing.JPanel;
 
@@ -28,6 +35,9 @@ public final class CatalogApplicationWindow extends JFrame {
     private final JPanel pages = new JPanel(new java.awt.CardLayout());
     private CatalogProfile activeProfile;
     private CatalogRowsPanel rows;
+    private boolean borderless = true;
+    private Rectangle windowedBounds;
+    private int windowedState = NORMAL;
 
     public CatalogApplicationWindow(CatalogService catalog, Runnable onClose) {
         super("Catalogo multimediale");
@@ -37,6 +47,11 @@ public final class CatalogApplicationWindow extends JFrame {
         setMinimumSize(new Dimension(960, 650));
         setSize(1200, 800);
         setLocationRelativeTo(null);
+        windowedBounds = getBounds();
+        setUndecorated(true);
+        setBounds(getGraphicsConfiguration().getBounds());
+        getRootPane().registerKeyboardAction(event -> toggleBorderless(), KeyStroke.getKeyStroke("F11"),
+                JComponent.WHEN_IN_FOCUSED_WINDOW);
         getContentPane().setBackground(UiTheme.SPACE_INDIGO);
         setContentPane(pages);
         addWindowListener(new java.awt.event.WindowAdapter() {
@@ -47,6 +62,26 @@ public final class CatalogApplicationWindow extends JFrame {
             }
         });
         showChooser();
+    }
+
+    private void toggleBorderless() {
+        Rectangle monitorBounds = getGraphicsConfiguration().getBounds();
+        Component focused = KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner();
+        if (!borderless) {
+            windowedState = getExtendedState();
+            if ((windowedState & MAXIMIZED_BOTH) == 0) windowedBounds = getBounds();
+        }
+        // Swing changes native decorations only while the frame has no native peer.
+        dispose();
+        borderless = !borderless;
+        setUndecorated(borderless);
+        setExtendedState(NORMAL);
+        setBounds(borderless ? monitorBounds : windowedBounds);
+        if (!borderless) setExtendedState(windowedState);
+        setVisible(true);
+        if (focused != null && SwingUtilities.isDescendingFrom(focused, this)) {
+            SwingUtilities.invokeLater(focused::requestFocusInWindow);
+        }
     }
 
     private void showChooser() {
@@ -119,7 +154,10 @@ public final class CatalogApplicationWindow extends JFrame {
         profileButton.setToolTipText("Profilo: " + activeProfile.name());
         profileButton.getAccessibleContext().setAccessibleName(profileButton.getToolTipText());
         profileButton.addActionListener(event -> showProfileMenu(profileButton));
-        header.add(profileButton, BorderLayout.WEST);
+        JPanel profileSlot = new JPanel(new java.awt.GridBagLayout());
+        profileSlot.setOpaque(false);
+        profileSlot.add(profileButton);
+        header.add(profileSlot, BorderLayout.WEST);
 
         rows = new CatalogRowsPanel(films, activeProfile.id(), (entry, opener) -> showFilmDetails(screen, entry, opener));
         SearchBar search = new SearchBar("Cerca film", query -> {
@@ -139,7 +177,7 @@ public final class CatalogApplicationWindow extends JFrame {
         screen.addMouseWheelListener(contentRows::scrollVertical);
 
         FlatButton authors = new FlatButton("Autori");
-        authors.setIcon(UiIcon.director());
+        authors.setIcon(UiIcon.authors());
         authors.addActionListener(event -> showAuthors());
         JPanel footer = new JPanel(new BorderLayout());
         footer.setOpaque(false);
@@ -160,7 +198,7 @@ public final class CatalogApplicationWindow extends JFrame {
     private void showCatalogActions(FlatButton anchor, JPanel screen) {
         PillActionMenu menu = new PillActionMenu(anchor);
         menu.addAction(UiIcon.play(), "Aggiungi film", () -> showDestination(CatalogDestinationPanel.Page.FILM));
-        menu.addAction(UiIcon.director(), "Aggiungi autore", () -> showDestination(CatalogDestinationPanel.Page.AUTHOR));
+        menu.addAction(UiIcon.authors(), "Aggiungi autore", () -> showDestination(CatalogDestinationPanel.Page.AUTHOR));
         menu.addAction(UiIcon.genre(), "Aggiungi genere", () -> showSectionOverlay(screen, anchor));
         menu.open(anchor);
     }
@@ -227,8 +265,38 @@ public final class CatalogApplicationWindow extends JFrame {
 
     private void showAuthors() {
         pages.removeAll();
-        pages.add(new AuthorsGridPanel(films, activeProfile.id(), this::showCatalog, author -> { pages.removeAll(); pages.add(new ContentEditorPanel(catalog, false, null, author, this::showAuthors), DESTINATION); showCard(DESTINATION); }), AUTHORS);
+        pages.add(new AuthorsGridPanel(films, activeProfile.id(), this::showCatalog, this::showAuthorEditor,
+                this::showAuthorDetails), AUTHORS);
         showCard(AUTHORS);
+    }
+
+    private void showAuthorEditor(CatalogAuthor author) {
+        pages.removeAll();
+        pages.add(new ContentEditorPanel(catalog, false, null, author, this::showAuthors), DESTINATION);
+        showCard(DESTINATION);
+    }
+
+    private void showAuthorDetails(CatalogAuthor author, RoundedCardButton opener) {
+        var root = getRootPane();
+        var previous = root.getGlassPane();
+        var grid = (AuthorsGridPanel) javax.swing.SwingUtilities.getAncestorOfClass(AuthorsGridPanel.class, opener);
+        AuthorDetailsOverlay overlay = new AuthorDetailsOverlay(films, activeProfile.id(), author, () -> {
+            var dismissed = (javax.swing.JComponent) root.getGlassPane();
+            dismissed.setVisible(false);
+            root.setGlassPane(previous);
+            activeProfile = films.profile(activeProfile.id());
+            grid.refreshFavorite(author, activeProfile.preferredAuthorIds().contains(author.id()));
+            UiKeyboardNavigation.resumeAfterOverlay(grid, opener, dismissed);
+            grid.repaint();
+        }, () -> {
+            root.getGlassPane().setVisible(false);
+            root.setGlassPane(previous);
+            showAuthorEditor(author);
+        });
+        root.setGlassPane(overlay);
+        overlay.setVisible(true);
+        var first = overlay.getFocusTraversalPolicy().getDefaultComponent(overlay);
+        if (first != null) javax.swing.SwingUtilities.invokeLater(first::requestFocusInWindow);
     }
 
     private void showCard(String name) {

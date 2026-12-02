@@ -12,21 +12,20 @@ import java.awt.Insets;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import javax.swing.BorderFactory;
-import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
-import javax.swing.JTextField;
-import javax.swing.KeyStroke;
+import javax.swing.JLayeredPane;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 
-/** Full-window, dismissible overlay for creating an empty catalog section. */
+/** Full-window, dismissible overlay for creating a catalog section. */
 final class SectionCreationOverlay extends JPanel {
     private final CatalogService catalog;
     private final Runnable dismissed;
     private final RoundedTextField name = new RoundedTextField("");
     private FilmSelectionPanel films;
     private final JLabel error = new JLabel(" ", SwingConstants.LEFT);
+    private final JPanel surface = new JPanel(new BorderLayout());
 
     SectionCreationOverlay(CatalogService catalog, Runnable dismissed) {
         this.catalog = catalog;
@@ -34,6 +33,13 @@ final class SectionCreationOverlay extends JPanel {
         setOpaque(false);
         setLayout(new BorderLayout());
         setFocusable(true);
+        surface.setOpaque(false);
+        // Keep the search popup on the same glass pane as its form and above it.
+        JLayeredPane layers = new JLayeredPane() {
+            @Override public void doLayout() { surface.setBounds(0, 0, getWidth(), getHeight()); }
+        };
+        layers.add(surface, JLayeredPane.DEFAULT_LAYER);
+        add(layers, BorderLayout.CENTER);
 
         JPanel top = backgroundRegion(new BorderLayout());
         top.setBorder(BorderFactory.createEmptyBorder(UiMetrics.PAGE_MARGIN,
@@ -42,7 +48,7 @@ final class SectionCreationOverlay extends JPanel {
         close.setIcon(UiIcon.back());
         close.addActionListener(event -> close());
         top.add(close, BorderLayout.WEST);
-        add(top, BorderLayout.NORTH);
+        surface.add(top, BorderLayout.NORTH);
 
         JPanel center = backgroundRegion(new GridBagLayout());
         JPanel form = new JPanel(new GridBagLayout());
@@ -71,14 +77,20 @@ final class SectionCreationOverlay extends JPanel {
         c.gridy++;
         c.insets = new Insets(0, 0, 0, 0);
         form.add(error, c);
-        if (!catalog.media().isEmpty()) {
-            films = new FilmSelectionPanel(catalog.media(), java.util.Set.of(), () -> {});
+        var existingFilms = catalog.media();
+        if (!existingFilms.isEmpty()) {
+            films = new FilmSelectionPanel(existingFilms, java.util.Set.of(), () -> {});
             c.gridy++; form.add(new JLabel("Film esistenti (facoltativo)") {{ setForeground(UiTheme.HONEYDEW); }}, c);
             c.gridy++; form.add(films, c);
             form.setPreferredSize(new Dimension(620, 365));
+        } else {
+            JLabel empty = new JLabel("Non ci sono ancora film da associare a questo genere.");
+            empty.setForeground(UiTheme.HONEYDEW);
+            c.gridy++;
+            form.add(empty, c);
         }
         center.add(form);
-        add(center, BorderLayout.CENTER);
+        surface.add(center, BorderLayout.CENTER);
 
         JPanel bottom = backgroundRegion(new BorderLayout());
         FlatButton save = new FlatButton("Salva");
@@ -93,14 +105,9 @@ final class SectionCreationOverlay extends JPanel {
         saveSlot.setBorder(BorderFactory.createEmptyBorder(0, 0, UiMetrics.PAGE_MARGIN, UiMetrics.PAGE_PADDING));
         saveSlot.add(save, BorderLayout.EAST);
         bottom.add(saveSlot, BorderLayout.EAST);
-        add(bottom, BorderLayout.SOUTH);
+        surface.add(bottom, BorderLayout.SOUTH);
 
-        getInputMap(JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT)
-                .put(KeyStroke.getKeyStroke("ESCAPE"), "dismiss-section-overlay");
-        getActionMap().put("dismiss-section-overlay", new javax.swing.AbstractAction() {
-            @Override public void actionPerformed(java.awt.event.ActionEvent event) { close(); }
-        });
-        UiKeyboardNavigation.install(this);
+        UiKeyboardNavigation.install(this, this::close);
         SwingUtilities.invokeLater(() -> name.requestFocusInWindow());
     }
 

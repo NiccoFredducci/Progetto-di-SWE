@@ -15,6 +15,8 @@ public final class UiTheme {
     public static final Color SURFACE_HIGHLIGHT = new Color(0x35586B);
     public static final Color ACCENT = new Color(0x93E0D3);
     public static final Color OUTLINE = new Color(0x829BAE);
+    static final Color FIELD_OUTLINE = new Color(0x667F94);
+    static final Color FIELD_FOCUS = new Color(0x14736C);
 
     /** Keep gradients shallow so foreground contrast remains consistent. */
     static java.awt.Paint surfacePaint(int height) {

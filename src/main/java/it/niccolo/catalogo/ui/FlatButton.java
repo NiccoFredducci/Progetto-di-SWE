@@ -7,6 +7,7 @@ import java.awt.RenderingHints;
 
 final class FlatButton extends JButton {
     private java.awt.Color outlineColor = UiTheme.HONEYDEW;
+    private java.awt.Color highlightOutlineColor = UiTheme.ACCENT;
     private boolean outlineOnlyWhenHighlighted;
     FlatButton(String text) {
         super(text);
@@ -46,6 +47,11 @@ final class FlatButton extends JButton {
         repaint();
     }
 
+    void setHighlightOutlineColor(java.awt.Color color) {
+        highlightOutlineColor = color;
+        repaint();
+    }
+
     static FlatButton circle(javax.swing.Icon icon) { return circle(icon, UiMetrics.ICON_BUTTON_SIZE); }
 
     static FlatButton circle(javax.swing.Icon icon, int size) {
@@ -72,7 +78,12 @@ final class FlatButton extends JButton {
                 if (getModel().isPressed() && !outlineOnlyWhenHighlighted) g.setColor(UiTheme.SPACE_INDIGO);
         else if (UiTheme.DUSK_BLUE.equals(getBackground())) g.setPaint(UiTheme.surfacePaint(getHeight()));
         else g.setColor(getBackground());
-        g.fillRoundRect(0, 0, getWidth() - 1, getHeight() - 1, diameter, diameter);
+        FormPopupMenu popup = FormPopupMenu.attachedTo(this);
+        if (popup == null) g.fillRoundRect(0, 0, getWidth() - 1, getHeight() - 1, diameter, diameter);
+        else {
+            g.setColor(getBackground());
+            g.fill(UiGraphics.pillEnd(getWidth(), getHeight(), !popup.isAbove(), diameter / 2.0, 0));
+        }
         g.dispose();
         super.paintComponent(graphics);
     }
@@ -82,10 +93,16 @@ final class FlatButton extends JButton {
         if (outlineOnlyWhenHighlighted && !highlighted) return;
         Graphics2D g = (Graphics2D) graphics.create();
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-        g.setColor(highlighted && UiTheme.HONEYDEW.equals(outlineColor) ? UiTheme.ACCENT : outlineColor);
-        UiGraphics.drawRoundedOutline(g, 0, 0, getWidth(), getHeight(),
-                UiMetrics.BUTTON_AND_SEARCH_CORNER_RADIUS,
-                highlighted ? 3 : 1);
+        g.setColor(highlighted ? highlightOutlineColor : outlineColor);
+        int stroke = highlighted ? 3 : 1;
+        FormPopupMenu popup = FormPopupMenu.attachedTo(this);
+        if (popup == null) {
+            UiGraphics.drawRoundedOutline(g, 0, 0, getWidth(), getHeight(),
+                    UiMetrics.BUTTON_AND_SEARCH_CORNER_RADIUS, stroke);
+        } else {
+            g.setStroke(new java.awt.BasicStroke(stroke));
+            g.draw(UiGraphics.pillEnd(getWidth(), getHeight(), !popup.isAbove(), getHeight() / 2.0, stroke / 2.0));
+        }
         g.dispose();
     }
 }

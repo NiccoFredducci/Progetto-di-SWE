@@ -33,17 +33,49 @@ import javax.swing.text.JTextComponent;
 /** Installs a predictable Tab order and arrow navigation for button controls. */
 final class UiKeyboardNavigation {
     private static final Map<JComponent, ScreenState> STATES = new WeakHashMap<>();
+    private static final Object DISMISS_ON_ESCAPE = new Object();
 
     private UiKeyboardNavigation() { }
 
     static void install(JComponent root) {
+        install(root, null);
+    }
+
+    static void install(JComponent root, Runnable dismissOnEscape) {
+        root.putClientProperty(DISMISS_ON_ESCAPE, dismissOnEscape);
+        if (STATES.containsKey(root)) {
+            refreshControls(root);
+            return;
+        }
         root.setFocusCycleRoot(true);
         root.setFocusTraversalPolicy(new ScreenTraversalPolicy(root));
         ScreenState state = new ScreenState();
         synchronized (STATES) { STATES.put(root, state); }
         registerPointerObserver(root, state);
         registerKeyboardDispatcher(root, state);
+        root.addHierarchyListener(event -> {
+            if ((event.getChangeFlags() & java.awt.event.HierarchyEvent.DISPLAYABILITY_CHANGED) != 0) {
+                updateRegistration(root, state);
+            }
+        });
+        updateRegistration(root, state);
         refreshControls(root);
+    }
+
+    private static void updateRegistration(JComponent root, ScreenState state) {
+        if (state.registered == root.isDisplayable()) return;
+        state.registered = root.isDisplayable();
+        Toolkit toolkit = Toolkit.getDefaultToolkit();
+        var keyboard = KeyboardFocusManager.getCurrentKeyboardFocusManager();
+        if (state.registered) {
+            toolkit.addAWTEventListener(state.pointerObserver, AWTEvent.MOUSE_EVENT_MASK | AWTEvent.MOUSE_MOTION_EVENT_MASK);
+            keyboard.addKeyEventDispatcher(state.keyDispatcher);
+        } else {
+            toolkit.removeAWTEventListener(state.pointerObserver);
+            keyboard.removeKeyEventDispatcher(state.keyDispatcher);
+            state.reactivationKey = KeyEvent.VK_UNDEFINED;
+            state.suppressTyped = false;
+        }
     }
 
     /** Registers controls added by a newly rendered catalog without installing another dispatcher. */
@@ -131,16 +163,23 @@ final class UiKeyboardNavigation {
             JComponent currentRoot = rootReference.get();
             if (currentRoot == null || !isActiveScreen(currentRoot)) return false;
             Component source = event.getComponent();
+            if (currentRoot.getClientProperty(DISMISS_ON_ESCAPE) instanceof Runnable dismiss
+                    && event.getID() == KeyEvent.KEY_PRESSED
+                    && event.getKeyCode() == KeyEvent.VK_ESCAPE
+                    && windowOf(source) == SwingUtilities.getWindowAncestor(currentRoot)) {
+                dismiss.run();
+                return true;
+            }
             if (!belongsToScreen(currentRoot, source)) return false;
             return dispatchKey(currentRoot, state, event);
         };
         state.keyDispatcher = dispatcher;
-        KeyboardFocusManager.getCurrentKeyboardFocusManager().addKeyEventDispatcher(dispatcher);
     }
 
     private static boolean dispatchKey(JComponent root, ScreenState state, KeyEvent event) {
         int id = event.getID();
         int keyCode = event.getKeyCode();
+        if (keyCode == KeyEvent.VK_F11) return false;
 
         // Consume the whole wake-up keystroke, including auto-repeat, typed
         // events and release; some Swing actions are attached to key release.
@@ -234,18 +273,6 @@ final class UiKeyboardNavigation {
             usePointer(currentRoot, state, target);
         };
         state.pointerObserver = observer;
-        Toolkit.getDefaultToolkit().addAWTEventListener(observer,
-                AWTEvent.MOUSE_EVENT_MASK | AWTEvent.MOUSE_MOTION_EVENT_MASK);
-        root.addHierarchyListener(event -> {
-            if ((event.getChangeFlags() & java.awt.event.HierarchyEvent.DISPLAYABILITY_CHANGED) != 0
-                    && !root.isDisplayable()) {
-                Toolkit.getDefaultToolkit().removeAWTEventListener(observer);
-                if (state.keyDispatcher != null) {
-                    KeyboardFocusManager.getCurrentKeyboardFocusManager().removeKeyEventDispatcher(state.keyDispatcher);
-                }
-                synchronized (STATES) { STATES.remove(root); }
-            }
-        });
     }
 
     private static boolean isActiveScreen(JComponent root) {
@@ -275,6 +302,9 @@ final class UiKeyboardNavigation {
         // while leaving glass-pane overlays owned by other screens alone.
         Component ancestor = source;
         while (ancestor != null) {
+            if (ancestor instanceof FormPopupMenu menu) {
+                return SwingUtilities.isDescendingFrom(menu.anchor(), root);
+            }
             if (ancestor instanceof JPopupMenu popup) {
                 Component invoker = popup.getInvoker();
                 return invoker == root || invoker != null
@@ -303,6 +333,9 @@ final class UiKeyboardNavigation {
                 return control;
             }
             if (current instanceof SearchBar searchBar) return searchBar.searchField();
+            if (current instanceof FormPopupMenu menu) return menu.anchor();
+            if (current instanceof JComponent panel
+                    && panel.getClientProperty(JTextComponent.class) instanceof JTextComponent text) return text;
             current = current.getParent();
         }
         return null;
@@ -322,6 +355,15 @@ final class UiKeyboardNavigation {
                 field.setHighlighted(isHighlighted(state, component));
             } else {
                 component.repaint();
+                if (component instanceof JTextComponent text) {
+                    var scroll = SwingUtilities.getAncestorOfClass(javax.swing.JScrollPane.class, text);
+                    if (scroll instanceof JComponent frame && frame.getClientProperty(JTextComponent.class) == text) {
+                        frame.repaint();
+                    }
+                }
+            }
+            if (component instanceof JComponent anchor && FormPopupMenu.attachedTo(anchor) != null) {
+                FormPopupMenu.attachedTo(anchor).repaint();
             }
         }
     }
@@ -349,6 +391,7 @@ final class UiKeyboardNavigation {
         private WeakReference<Component> lastTarget = new WeakReference<>(null);
         private AWTEventListener pointerObserver;
         private KeyEventDispatcher keyDispatcher;
+        private boolean registered;
         private boolean keyboardMode = true;
         private int reactivationKey = KeyEvent.VK_UNDEFINED;
         private boolean suppressTyped;

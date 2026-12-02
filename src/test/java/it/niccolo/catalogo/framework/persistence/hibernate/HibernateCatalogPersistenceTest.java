@@ -92,7 +92,7 @@ class HibernateCatalogPersistenceTest {
             assertEquals(Set.of(author), service.profile(profile).preferredAuthorIds());
             assertEquals(2, service.mediaByAuthor(author).size());
             var controller = new it.niccolo.catalogo.film.application.FilmCatalogController(service);
-            assertEquals(java.util.List.of("Preferiti", "Consigliati", "Avventura", "Senza genere"),
+            assertEquals(java.util.List.of("Consigliati", "Avventura", "Senza genere", "Preferiti"),
                     controller.rows(profile, "").stream().map(r -> r.name()).toList());
             assertEquals(java.util.List.of(shared), controller.rows(profile, "").get(1).films().stream().map(entry -> entry.media().id()).toList());
         }
@@ -129,7 +129,7 @@ class HibernateCatalogPersistenceTest {
                     new HibernateCatalogMediaRepository(database), new HibernateCatalogSectionRepository(database),
                     new HibernateCatalogAuthorRepository(database));
             var controller = new it.niccolo.catalogo.film.application.FilmCatalogController(service);
-            assertEquals(java.util.List.of("Preferiti", "Avventura", "Dramma", "Senza genere", "Animazione"),
+            assertEquals(java.util.List.of("Avventura", "Dramma", "Senza genere", "Preferiti", "Animazione"),
                     controller.rows(profile, "").stream().map(r -> r.name()).toList());
             assertEquals(java.util.List.of("Avventura", "Dramma", "Senza genere", "Animazione"),
                     controller.rows(other, "").stream().map(r -> r.name()).toList());

@@ -187,7 +187,11 @@ final class PosterPlaceholder extends JPanel {
 
 /** Four-column author overview reachable from the catalog navigation shell. */
 final class AuthorsGridPanel extends JPanel {
-    AuthorsGridPanel(FilmCatalogController controller, UUID profileId, Runnable back, java.util.function.Consumer<CatalogAuthor> editAction) {
+    private final java.util.Map<UUID, FlatButton> hearts = new java.util.HashMap<>();
+
+    AuthorsGridPanel(FilmCatalogController controller, UUID profileId, Runnable back,
+                     java.util.function.Consumer<CatalogAuthor> editAction,
+                     java.util.function.BiConsumer<CatalogAuthor, RoundedCardButton> detailsAction) {
         setLayout(new BorderLayout(UiMetrics.PAGE_PADDING, UiMetrics.PAGE_PADDING));
         setBackground(UiTheme.SPACE_INDIGO);
         setBorder(BorderFactory.createEmptyBorder(UiMetrics.PAGE_MARGIN,
@@ -226,32 +230,37 @@ final class AuthorsGridPanel extends JPanel {
                 c.anchor = GridBagConstraints.NORTHWEST;
                 CatalogAuthor author = authors.get(i);
                 grid.add(authorCard(author, favorites.contains(author.id()), selected ->
-                        controller.setAuthorFavorite(profileId, author.id(), selected), () -> editAction.accept(author)), c);
+                        controller.setAuthorFavorite(profileId, author.id(), selected),
+                        () -> editAction.accept(author), detailsAction), c);
             }
-            JScrollPane scroll = new JScrollPane(grid);
-            scroll.setBorder(BorderFactory.createEmptyBorder());
-            scroll.getViewport().setOpaque(false);
-            scroll.setOpaque(false);
+            JScrollPane scroll = FadeViewport.scrollPane(grid, false, UiTheme.SPACE_INDIGO, UiMetrics.CATALOG_VERTICAL_FADE);
             add(scroll, BorderLayout.CENTER);
         }
         UiKeyboardNavigation.install(this);
     }
 
-    private static JPanel authorCard(CatalogAuthor author, boolean favorite,
-                                    java.util.function.Consumer<Boolean> saveFavorite, Runnable editAction) {
-        JPanel card = new RoundedCardPanel(UiMetrics.CATALOG_CARD_CORNER_RADIUS);
+    void refreshFavorite(CatalogAuthor author, boolean selected) {
+        FilmDetailsOverlay.updateHeart(hearts.get(author.id()), "autore " + author.name(), selected);
+    }
+
+    private RoundedCardButton authorCard(CatalogAuthor author, boolean favorite,
+                                         java.util.function.Consumer<Boolean> saveFavorite, Runnable editAction,
+                                         java.util.function.BiConsumer<CatalogAuthor, RoundedCardButton> detailsAction) {
+        RoundedCardButton card = new RoundedCardButton();
+        card.setBackground(UiTheme.DUSK_BLUE);
         card.setPreferredSize(new Dimension(UiMetrics.CATALOG_CARD_WIDTH, UiMetrics.CATALOG_CARD_HEIGHT));
         card.setMinimumSize(new Dimension(UiMetrics.CATALOG_CARD_WIDTH, UiMetrics.CATALOG_CARD_HEIGHT));
         card.setLayout(new BorderLayout());
-        card.setBorder(BorderFactory.createEmptyBorder(UiMetrics.BUTTON_MARGIN, UiMetrics.BUTTON_MARGIN,
-                UiMetrics.BUTTON_MARGIN, UiMetrics.BUTTON_MARGIN));
+        card.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR));
+        card.getAccessibleContext().setAccessibleName("Dettagli autore " + author.name());
+        card.addActionListener(event -> detailsAction.accept(author, card));
         JPanel top = new JPanel(new BorderLayout());
         top.setOpaque(false);
-        top.add(FilmDetailsOverlay.favoriteButton("autore " + author.name(), favorite, saveFavorite), BorderLayout.EAST);
+        FlatButton heart = FilmDetailsOverlay.favoriteButton("autore " + author.name(), favorite, saveFavorite);
+        hearts.put(author.id(), heart);
+        top.add(heart, BorderLayout.EAST);
         card.add(top, BorderLayout.NORTH);
-        AvatarView avatar = new AvatarView(firstInitial(author.name()),
-                UiTheme.colorFromHex(author.avatarColorHex(), UiTheme.colorFromHex(UiTheme.fallbackAvatarColor(author.id().toString()), UiTheme.DUSK_BLUE)),
-                author.photoPath(), 100);
+        AvatarView avatar = authorAvatar(author, 100);
         avatar.setAlignmentX(CENTER_ALIGNMENT);
         JLabel name = new JLabel(author.name(), SwingConstants.CENTER);
         name.setForeground(UiTheme.HONEYDEW);
@@ -266,10 +275,20 @@ final class AuthorsGridPanel extends JPanel {
         name.setToolTipText(author.name());
         bottom.add(name, BorderLayout.CENTER);
         FlatButton edit = FlatButton.circle(UiIcon.edit());
+        edit.setToolTipText("Modifica " + author.name());
+        edit.getAccessibleContext().setAccessibleName(edit.getToolTipText());
         edit.addActionListener(event -> editAction.run());
         bottom.add(edit, BorderLayout.EAST);
         card.add(bottom, BorderLayout.SOUTH);
+        ProfileChooserPanel.forwardMouseClick(name, card);
         return card;
+    }
+
+    static AvatarView authorAvatar(CatalogAuthor author, int size) {
+        return new AvatarView(firstInitial(author.name()),
+                UiTheme.colorFromHex(author.avatarColorHex(),
+                        UiTheme.colorFromHex(UiTheme.fallbackAvatarColor(author.id().toString()), UiTheme.DUSK_BLUE)),
+                author.photoPath(), size);
     }
 
     private static String firstInitial(String name) {

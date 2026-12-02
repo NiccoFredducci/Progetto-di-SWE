@@ -12,13 +12,13 @@ L’applicazione comprende gestione dei profili, consultazione e preferenze, ges
 
 - La selezione mostra schede verticali 3:4 con avatar circolari e una scheda con il simbolo +. Creazione e modifica condividono la stessa pagina; il nome è obbligatorio, la foto è facoltativa e il colore del segnaposto viene conservato separatamente dal percorso del file. La cancellazione richiede conferma e rimuove soltanto profilo e preferenze.
 - Il programma usa `CatalogService` e gli adapter Hibernate/SQLite. L'avvio importa i profili JDBC precedenti e aggiorna in modo conservativo lo schema per consentire media senza autore.
-- Il menu del catalogo apre le form di creazione e modifica dei film e degli autori, la vista Autori e l'overlay per creare un genere vuoto. Creazione, controllo del nome univoco e cancellazione confermata dei generi sono operativi. I film vengono dissociati dal genere rimosso, senza eliminare contenuti o preferenze. I form film/autore e le associazioni della fase 7 sono operativi.
+- Il menu del catalogo apre i form di film e autori e il modale per creare un genere, anche associando opere esistenti. Dalla griglia Autori si apre la scheda delle opere e dei generi. La cancellazione confermata di un genere rimuove l'associazione ai film e conserva contenuti e preferenze.
 - `CatalogService.browse` restituisce una proiezione generica del catalogo; `FilmCatalogController` specializza la consultazione per i film. La vista mostra preferiti personali e consigliati (se presenti), generi popolati, film senza genere e generi vuoti, con ordinamento alfabetico italiano. La ricerca filtra per titolo, autore e descrizione e li ordina per priorità di corrispondenza all'interno di ciascun genere.
 - Le locandine verticali sono ritagliate a copertura o mostrate con titolo e colore di segnaposto stabile. I dettagli del film e la griglia degli autori permettono di alternare le preferenze personali tramite cuori.
 - Il puntatore resta visibile: quando passa sopra un controllo, lo evidenzia; quando si sposta su un'area vuota, il bordo torna normale. Se nessun controllo è evidenziato, il primo tasto ripristina soltanto l'ultimo controllo senza eseguire il comando; i tasti successivi navigano, attivano o inseriscono testo. Se il controllo è già evidenziato dal mouse, il primo comando si esegue subito. I campi di testo conservano le frecce per il cursore. Chiudendo l'overlay, il focus torna al catalogo.
 - La lente è interna alla barra di ricerca. Pulsanti, barra e campi per il nome del profilo e del genere hanno forma a pillola. I parametri grafici comuni sono in `UiMetrics`.
 
-La suite di 44 test automatici passa. Su database isolati sono stati verificati i flussi dei profili, la creazione e cancellazione dei generi, la ricerca, i dettagli e le preferenze nell'interfaccia.
+La suite di 45 test automatici passa. Su database isolati sono stati verificati i flussi dei profili, la creazione e cancellazione dei generi, la ricerca, i dettagli e le preferenze nell'interfaccia.
 
 
 ## Cosa installare
@@ -61,7 +61,7 @@ I test automatici usano JUnit 5 e Maven Surefire; non richiedono l'installazione
 mvn clean test
 ```
 
-Maven scarica le dipendenze di test al primo utilizzo. `clean` elimina gli artefatti generati in `target` e forza la ricompilazione; è utile anche se VS Code ha lasciato lì classi obsolete. I 44 test correnti sono stati superati (8 dominio, 11 servizi, 9 controller/consultazione, 10 integrazione SQLite, 3 riferimenti video, 3 UI). Verificano campi obbligatori, profili, preferenze, associazioni, unicità, riferimenti, importazione e migrazione, raggruppamento, ordinamento, ricerca tollerante e combinata, cancellazione di un genere senza perdita di film/preferenze e rilettura di SQLite dopo riapertura.
+Maven scarica le dipendenze di test al primo utilizzo. `clean` elimina gli artefatti generati in `target` e forza la ricompilazione. I 45 test correnti sono stati superati (8 dominio, 11 servizi, 10 controller/consultazione, 10 integrazione SQLite, 3 riferimenti video, 3 UI). Coprono campi e relazioni di dominio, persistenza e migrazioni, conteggi dei generi per autore, ricerca e ordinamento del catalogo.
 
 La console mantiene il riepilogo standard di Maven/Surefire, senza stampe aggiuntive per ogni asserzione. I metodi di test hanno nomi descrittivi in italiano e descrizioni JUnit leggibili negli ambienti compatibili. I risultati dettagliati sono consultabili nei file generati in `target/surefire-reports/`; la relazione LaTeX collega i casi rilevanti alle regole e ai casi d’uso verificati.
 
@@ -77,11 +77,12 @@ Il nome vuoto viene rifiutato mantenendo i dati del form. Dalla shell puoi aprir
 
 ### Consultare il catalogo
 
-- Scorri con la rotella verticalmente, anche dai margini esterni della pagina. Ordine: «Preferiti» e «Consigliati» se presenti, generi popolati alfabeticamente, «Senza genere» se contiene film, generi vuoti alfabeticamente. Trascina orizzontalmente una locandina tenendo premuto il mouse, oppure usa Shift+rotella. Il trascinamento non apre il film; le barre sono nascoste e i bordi in scorrimento sfumano. Tab raggiunge i controlli, sinistra/destra percorrono la riga e su/giù passano alle sezioni adiacenti.
+- L'app si apre a schermo intero senza bordi. Premi **F11** per passare alla finestra e viceversa. La schermata corrente conserva il proprio stato.
+- Scorri con la rotella anche dai margini della pagina. Il catalogo mostra Consigliati se presenti, generi popolati in ordine alfabetico, Senza genere se contiene film, Preferiti se presenti e infine i generi vuoti in ordine alfabetico. Trascina orizzontalmente una locandina oppure usa Shift+rotella. I bordi sfumano dove il contenuto prosegue. Tab raggiunge i controlli. Sinistra e destra percorrono la riga, su e giù cambiano sezione.
 - Digita nella barra di ricerca: tutti i termini devono corrispondere almeno parzialmente, ma l'ordine, maiuscole, accenti, spazi ripetuti e punteggiatura non contano. Priorità per campo: titolo, autore, descrizione, poi termini distribuiti fra campi diversi. A parità vale l'ordine alfabetico italiano. Non cerca i nomi dei generi. Preferiti, Consigliati, gruppi privi di risultati e tasti meno sono nascosti. Premi la X per ripristinare la vista completa.
 - Clicca una locandina o aprila con Invio per consultare titolo, descrizione, autore e generi. Il cuore del film e quello accanto all'autore alternano le preferenze del profilo attivo. «Indietro» o Esc con selezione attiva chiudono i dettagli. Le sezioni Preferiti e Consigliati si aggiornano al ritorno. Premi Play sotto la locandina per aprire il player integrato.
 - A ricerca inattiva, il tasto meno a destra di un genere apre la conferma di eliminazione. Confermando, la sezione scompare e tutti i suoi film perdono solo quell'associazione; quelli senza generi residui compaiono in Senza genere. Annullando non cambia nulla. Preferiti, Consigliati e Senza genere non sono eliminabili.
-- Apri «Autori» in basso a destra: la griglia mostra le schede degli autori con un cuore in alto a destra. Le preferenze sono personali; il catalogo rimane lo stesso per ogni profilo.
+- Apri **Autori** in basso a destra e seleziona una tessera con clic o Invio. La scheda mostra la foto a sinistra e, a destra, nome, descrizione, film prodotti e generi. Ogni film conta in tutti i generi a cui appartiene. I generi sono ordinati per conteggio decrescente e poi per nome. Cuore e matita restano disponibili nella griglia e nel dettaglio.
 
 ### Demo di consultazione (facoltativa, senza modificare il catalogo reale)
 
@@ -145,13 +146,16 @@ Avvia la demo con `mvn -o -Pcatalog-demo test-compile exec:java`.
 - I percorsi selezionati restano nel database. Le cartelle facoltative suggerite sono `data/video` e `data/locandine`. L’inserimento controlla estensione e accessibilità; la compatibilità del codec viene verificata in riproduzione. Per il player usa un MP4/M4V H.264 con audio AAC.
 - Modifica un film dal dettaglio; modifica un autore dalla griglia. Il form autore seleziona film esistenti e visualizza i generi ordinati per conteggio e nome. Il cambio di associazione da un altro autore richiede conferma.
 - Crea un genere dall'overlay e seleziona i film esistenti da associare. Verifica il rifiuto di un nome duplicato.
+- Le liste vuote indicano cosa contengono e, dove possibile, come aggiungere una voce. Nel modale del genere **Esc** annulla subito la creazione, anche quando il menu dei risultati è aperto.
 - Invio nel campo Nome/Titolo equivale a Salva; nelle descrizioni multilinea conserva l'inserimento di nuove righe. Se manca un dato obbligatorio il form non viene azzerato.
 
-- Consigliati compare dopo Preferiti e contiene, senza duplicati, i film non preferiti di autori preferiti dal profilo attivo. Si nasconde se vuoto o durante una ricerca. Nei form autore e genere cerca un film esistente per titolo, selezionalo dai risultati (o premi Invio per il primo risultato) e, per dissociarlo prima del salvataggio, seleziona la riga e premi Rimuovi film selezionato. Nel form film il menu generi rimane aperto per selezioni multiple.
+- Consigliati apre il catalogo quando contiene almeno un film di un autore preferito che il profilo attivo non ha già tra i preferiti. Durante una ricerca il gruppo è nascosto. Nei form autore e genere, digita il titolo di un film esistente e scegli un risultato nel menu agganciato al campo. Puoi usare frecce e Invio oppure il mouse. Per togliere un film prima di salvare, selezionalo nella lista e premi **Rimuovi film selezionato**. Nel form film il menu dei generi resta aperto per le selezioni multiple.
+
 ### Riprodurre un video
 
-1. Apri il dettaglio di un film e premi **Play** sotto la locandina. Il video si apre nel dialogo integrato.
-2. Usa **Pausa / Riproduci**, barra di posizione e volume. A fine video, **Riproduci** riparte dall’inizio. **Indietro**, **Esc** o la chiusura del dialogo tornano al dettaglio.
-3. Se il file è stato spostato, aggiorna il percorso da **Modifica**. Se il codec non è riconosciuto, seleziona un MP4 H.264/AAC compatibile. Le estensioni MP4/M4V sono ammesse al player; non tutti i codec o profili dello stesso contenitore sono supportati. Il catalogo può conservare altri video, ma non li riproduce con questo player.
+1. Apri il dettaglio di un film e premi **Play**. Il player si apre a schermo intero e adatta il video al monitor mantenendo le proporzioni. Quando i rapporti d'aspetto differiscono, lo spazio residuo resta nero.
+2. Usa **Pausa / Riproduci**, barra di posizione e volume. A fine video, **Riproduci** riparte dall'inizio nella stessa finestra. Se sposti la barra dopo la fine, il player torna in pausa nella posizione scelta. A schermo intero i comandi spariscono dopo circa 2,5 secondi di inattività e ricompaiono al movimento del mouse o all'uso della tastiera.
+3. Premi **Esc**, **F11** o il pulsante schermo intero per tornare alla finestra del player. Nella finestra, **Indietro** o **Esc** chiudono il player, mentre **F11** riattiva lo schermo intero.
+4. Se il file è stato spostato, aggiorna il percorso da **Modifica**. Il player accetta MP4/M4V. Il formato verificato su Windows è MP4 H.264/AAC.
 
 **Prova rapida:** nella demo seleziona Ada, apri `Zeta sole` e premi Play; prova pausa, trascinamento della posizione, ripresa e fine. Apri `Brina` per il caso di file mancante. Per rigenerare catture della GUI usa `mvn -o -Pcatalog-demo '-Dcatalog.demo.capture=true' test-compile exec:java`: **F12** salva solo la superficie dell’app dimostrativa in `target/screenshots`.

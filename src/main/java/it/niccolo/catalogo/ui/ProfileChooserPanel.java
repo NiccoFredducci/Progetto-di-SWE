@@ -37,11 +37,7 @@ final class ProfileChooserPanel extends JPanel {
         setBorder(BorderFactory.createEmptyBorder(UiMetrics.PAGE_MARGIN,
                 UiMetrics.PAGE_PADDING, UiMetrics.PAGE_MARGIN, UiMetrics.PAGE_PADDING));
 
-        JScrollPane scroll = new JScrollPane(row, JScrollPane.VERTICAL_SCROLLBAR_NEVER,
-                JScrollPane.HORIZONTAL_SCROLLBAR_AS_NEEDED);
-        scroll.setBorder(BorderFactory.createEmptyBorder());
-        scroll.setOpaque(false);
-        scroll.getViewport().setOpaque(false);
+        JScrollPane scroll = FadeViewport.scrollPane(row, true, UiTheme.SPACE_INDIGO, UiMetrics.CATALOG_HORIZONTAL_FADE);
         scroll.getHorizontalScrollBar().setUnitIncrement(36);
         add(scroll, BorderLayout.CENTER);
         reloadProfiles();
@@ -52,6 +48,12 @@ final class ProfileChooserPanel extends JPanel {
         items.clear();
         try {
             List<CatalogProfile> profiles = catalog.profiles();
+            if (profiles.isEmpty()) {
+                var empty = new javax.swing.JLabel("Nessun profilo. Premi + per crearne uno.", SwingConstants.CENTER);
+                empty.setFont(UiTheme.font(15, Font.PLAIN));
+                empty.setForeground(UiTheme.HONEYDEW);
+                add(empty, BorderLayout.SOUTH);
+            }
             for (CatalogProfile profile : profiles) {
                 JButton button = profileButton(profile);
                 items.add(button);
@@ -128,7 +130,7 @@ final class ProfileChooserPanel extends JPanel {
         return button;
     }
 
-    private static void forwardMouseClick(Component child, JButton button) {
+    static void forwardMouseClick(Component child, JButton button) {
         child.addMouseListener(new java.awt.event.MouseAdapter() {
             @Override public void mouseClicked(java.awt.event.MouseEvent event) {
                 if (javax.swing.SwingUtilities.isLeftMouseButton(event) && button.isEnabled()) {

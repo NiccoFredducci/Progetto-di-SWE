@@ -94,11 +94,7 @@ final class FilmDetailsOverlay extends JPanel {
         String genres = String.join(", ", entry.sections().stream().map(s -> s.name()).toList());
         text.add(readableText("Generi: " + (genres.isEmpty() ? "Nessuno" : genres), 16, Font.PLAIN));
         text.add(Box.createVerticalGlue());
-        JScrollPane scroll = new JScrollPane(text, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
-                JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
-        scroll.setBorder(BorderFactory.createEmptyBorder());
-        scroll.setOpaque(false);
-        scroll.getViewport().setOpaque(false);
+        JScrollPane scroll = FadeViewport.scrollPane(text, false, UiTheme.DUSK_BLUE, UiMetrics.CATALOG_VERTICAL_FADE);
         card.add(scroll, BorderLayout.CENTER);
         add(card, BorderLayout.CENTER);
         CatalogDestinationPanel.installEscapeBack(this, close);
@@ -122,7 +118,7 @@ final class FilmDetailsOverlay extends JPanel {
         return button;
     }
 
-    private static void updateHeart(FlatButton button, String entity, boolean favorite) {
+    static void updateHeart(FlatButton button, String entity, boolean favorite) {
         button.setSelected(favorite);
         button.setIcon(UiIcon.heart(favorite));
         String action = (favorite ? "Rimuovi " : "Aggiungi ") + entity + (favorite ? " dai preferiti" : " ai preferiti");
@@ -130,7 +126,7 @@ final class FilmDetailsOverlay extends JPanel {
         button.getAccessibleContext().setAccessibleName(action);
     }
 
-    private static JTextArea readableText(String value, int size, int style) {
+    static JTextArea readableText(String value, int size, int style) {
         JTextArea text = new JTextArea(value) {
             @Override public Dimension getMaximumSize() {
                 return new Dimension(Integer.MAX_VALUE, getPreferredSize().height);
@@ -147,7 +143,7 @@ final class FilmDetailsOverlay extends JPanel {
         return text;
     }
 
-    private static final class DetailsTextPanel extends JPanel implements Scrollable {
+    static final class DetailsTextPanel extends JPanel implements Scrollable {
         @Override public Dimension getPreferredScrollableViewportSize() { return new Dimension(600, 400); }
         @Override public int getScrollableUnitIncrement(Rectangle visible, int orientation, int direction) { return 20; }
         @Override public int getScrollableBlockIncrement(Rectangle visible, int orientation, int direction) {

@@ -1,6 +1,7 @@
 package it.niccolo.catalogo.ui;
 
 import it.niccolo.catalogo.framework.application.CatalogService;
+import it.niccolo.catalogo.film.application.FilmCatalogController;
 import it.niccolo.catalogo.framework.domain.*;
 import java.awt.*;
 import java.nio.file.*;
@@ -19,7 +20,7 @@ final class ContentEditorPanel extends JPanel {
     private final UUID id;
     private final Runnable back;
     private final RoundedTextField name = new RoundedTextField(24);
-    private final JTextArea description = new JTextArea(5, 24);
+    private final JTextArea description = new JTextArea(0, 24);
     private final JComboBox<Choice> authors = new JComboBox<>();
     private final JPanel selections = new JPanel();
     private final Map<UUID,JCheckBox> checks = new LinkedHashMap<>();
@@ -97,7 +98,8 @@ final class ContentEditorPanel extends JPanel {
         JPanel sheet=new JPanel(new GridBagLayout()); sheet.setOpaque(false);
         GridBagConstraints c=new GridBagConstraints(); c.gridx=0;c.gridy=0;c.weightx=.7;c.anchor=GridBagConstraints.NORTHWEST;c.fill=GridBagConstraints.HORIZONTAL;c.insets=new Insets(0,0,0,18); fields.setPreferredSize(new Dimension(570, fields.getPreferredSize().height)); sheet.add(fields,c);
         c.gridx=1;c.weightx=.3;c.insets=new Insets(0,0,0,0);sheet.add(right,c);
-        JPanel center=new JPanel(new GridBagLayout());center.setOpaque(false);GridBagConstraints top=new GridBagConstraints();top.weighty=1;top.anchor=GridBagConstraints.NORTH;center.add(sheet,top); JScrollPane scroll=new JScrollPane(center);scroll.setOpaque(false);scroll.getViewport().setOpaque(false);scroll.setBorder(null); UiScrollBar.style(scroll); add(scroll,BorderLayout.CENTER);
+        JPanel center=new JPanel(new GridBagLayout());center.setOpaque(false);GridBagConstraints top=new GridBagConstraints();top.weighty=1;top.anchor=GridBagConstraints.NORTH;center.add(sheet,top);
+        add(FadeViewport.scrollPane(center, false, UiTheme.SPACE_INDIGO, UiMetrics.CATALOG_VERTICAL_FADE), BorderLayout.CENTER);
         FlatButton save=new FlatButton("Salva");save.addActionListener(e->save()); JPanel footer=new JPanel(new FlowLayout(FlowLayout.RIGHT));footer.setOpaque(false);footer.add(save);add(footer,BorderLayout.SOUTH);
         name.getDocument().addDocumentListener(new javax.swing.event.DocumentListener(){public void insertUpdate(javax.swing.event.DocumentEvent e){refresh();}public void removeUpdate(javax.swing.event.DocumentEvent e){refresh();}public void changedUpdate(javax.swing.event.DocumentEvent e){refresh();}});
         refresh();initial=snapshot();CatalogDestinationPanel.installEscapeBack(this,this::cancel);UiKeyboardNavigation.install(this);
@@ -112,20 +114,22 @@ final class ContentEditorPanel extends JPanel {
     private FlatButton authorPicker() {
         authorButton = new FlatButton(Objects.toString(authors.getSelectedItem()));
         authorButton.addActionListener(e -> {
-            FormPopupMenu menu = new FormPopupMenu();
+            FormPopupMenu menu = new FormPopupMenu(authorButton);
+            if (authors.getItemCount() == 1) menu.addChoice("Nessun autore nel catalogo. Usa + per aggiungerne uno.", null);
             for (int i = 0; i < authors.getItemCount(); i++) {
                 Choice choice = authors.getItemAt(i);
-                JMenuItem item = FormPopupMenu.item(choice.label());
-                item.addActionListener(event -> { authors.setSelectedItem(choice); authorButton.setText(choice.label()); });
-                menu.add(item);
+                menu.addChoice(choice.label(), () -> {
+                    authors.setSelectedItem(choice);
+                    authorButton.setText(choice.label());
+                });
             }
-            menu.openBelowOrAbove(authorButton);
+            menu.open();
         });
         return authorButton;
     }
     private JScrollPane roundedDescription() {
         description.setOpaque(false);
-        JScrollPane scroll = new JScrollPane(description) {
+        JScrollPane scroll = new JScrollPane() {
             @Override protected void paintComponent(Graphics graphics) {
                 Graphics2D g = (Graphics2D) graphics.create();
                 g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
@@ -135,11 +139,19 @@ final class ContentEditorPanel extends JPanel {
                 g.dispose();
                 super.paintComponent(graphics);
             }
+
+            @Override protected void paintBorder(Graphics graphics) {
+                boolean highlighted = UiKeyboardNavigation.isHighlighted(description);
+                new UiRoundedBorder(highlighted ? UiTheme.FIELD_FOCUS : UiTheme.FIELD_OUTLINE,
+                        highlighted ? 3 : 1, UiMetrics.FORM_FIELD_CORNER_RADIUS, 2, 5)
+                        .paintBorder(this, graphics, 0, 0, getWidth(), getHeight());
+            }
         };
-        scroll.setOpaque(false);
-        scroll.getViewport().setOpaque(false);
-        scroll.setBorder(new UiRoundedBorder(UiTheme.DUSK_BLUE, 1, UiMetrics.FORM_FIELD_CORNER_RADIUS, 2, 5));
-        scroll.setVerticalScrollBarPolicy(ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED); UiScrollBar.style(scroll); scroll.setPreferredSize(new Dimension(100, UiMetrics.DESCRIPTION_FIELD_HEIGHT));
+        FadeViewport.installOn(scroll, description, false, UiTheme.HONEYDEW, 8);
+        scroll.putClientProperty(javax.swing.text.JTextComponent.class, description);
+        scroll.setBorder(new UiRoundedBorder(UiTheme.FIELD_OUTLINE, 1, UiMetrics.FORM_FIELD_CORNER_RADIUS, 2, 5));
+        scroll.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+        scroll.setPreferredSize(new Dimension(100, UiMetrics.DESCRIPTION_FIELD_HEIGHT));
         return scroll;
     }
     private void styleSummary(JTextArea area) {
@@ -169,33 +181,49 @@ final class ContentEditorPanel extends JPanel {
     private void fillChecks(Set<UUID> chosen){selections.removeAll();checks.clear();if(filmMode){for(var s:catalog.sections().stream().sorted(Comparator.comparing(CatalogSection::name,java.text.Collator.getInstance(Locale.ITALIAN))).toList())addCheck(s.id(),s.name(),chosen);}else{for(var m:catalog.media().stream().sorted(Comparator.comparing(CatalogMedia::title,java.text.Collator.getInstance(Locale.ITALIAN))).toList())addCheck(m.id(),m.title(),chosen);}selections.revalidate();selections.repaint();}
     private void addCheck(UUID key,String title,Set<UUID> chosen){JCheckBox box=new JCheckBox(title,chosen.contains(key));box.setFont(UiTheme.font(14,Font.PLAIN));box.setForeground(UiTheme.HONEYDEW);box.setOpaque(false);checks.put(key,box);selections.add(box);box.addActionListener(e->refresh());}
     private void showGenreMenu() {
-        FormPopupMenu menu = new FormPopupMenu();
-        for (var entry : checks.entrySet()) {
-            JCheckBox source = entry.getValue();
-            JCheckBox item = new JCheckBox(source.getText(), source.isSelected()); item.setOpaque(true); item.setBackground(UiTheme.DUSK_BLUE); item.setForeground(UiTheme.HONEYDEW); item.setFont(UiTheme.font(14,Font.PLAIN)); item.setBorder(BorderFactory.createEmptyBorder(5,8,5,8)); item.setMaximumSize(new Dimension(Integer.MAX_VALUE,32));
-            item.addActionListener(event -> {
-                source.setSelected(item.isSelected());
+        FormPopupMenu menu = new FormPopupMenu(genrePicker);
+        for (JCheckBox source : checks.values()) {
+            menu.addChoice(source.getText(), source.isSelected(), () -> {
+                source.setSelected(!source.isSelected());
                 refresh();
             });
-            menu.add(item);
         }
         if (checks.isEmpty()) {
-            JMenuItem empty = new JMenuItem("Nessun genere disponibile");
-            empty.setEnabled(false);
-            menu.add(empty);
+            menu.addChoice("Nessun genere disponibile", null);
         }
-        menu.openBelowOrAbove(genrePicker);
+        menu.open();
     }
 
     private FlatButton authorButton;
     private void quickAuthor(){String n=JOptionPane.showInputDialog(this,"Nome autore (salvato subito nel catalogo)");if(n==null)return;try{fillAuthors(catalog.addAuthor(CatalogAuthor.create(n)).id());}catch(RuntimeException e){error(e);}}
     private void quickSection(){String n=JOptionPane.showInputDialog(this,"Nome genere (salvato subito nel catalogo)");if(n==null)return;try{Set<UUID> ids=selected();ids.add(catalog.createSection(n).id());fillChecks(ids);refresh();UiKeyboardNavigation.refreshControls(this);}catch(RuntimeException e){error(e);}}
     private Path choose(boolean photo){Path folder=Path.of("data",photo?"locandine":"video");try{Files.createDirectories(folder);}catch(java.io.IOException ignored){}JFileChooser chooser=new JFileChooser(folder.toFile());chooser.setFileFilter(photo?new FileNameExtensionFilter("Immagini","png","jpg","jpeg","gif","bmp"):new FileNameExtensionFilter("Video","mp4","mkv","avi","mov","webm","m4v","mpeg","mpg","wmv"));return chooser.showOpenDialog(this)==JFileChooser.APPROVE_OPTION?chooser.getSelectedFile().toPath():null;}
-    private void refresh(){if(genrePicker!=null){selectedGenres.setText(String.join(", ",checks.values().stream().filter(JCheckBox::isSelected).map(JCheckBox::getText).toList()));genrePicker.setToolTipText(String.join(", ",checks.values().stream().filter(JCheckBox::isSelected).map(JCheckBox::getText).toList()));}if(removeImage!=null) removeImage.setText(image==null?"Cambia colore":"Rimuovi");fileLabel.setText(file==null?"Nessun file":file.getFileName().toString());String n=name.getText().isBlank()?"Anteprima":name.getText();
-        preview.removeAll(); if(filmMode){preview.add(new JLabel(new PosterIcon(new CatalogMedia(id,Path.of("preview"),n,null,image,null,Set.of(),color),180)),BorderLayout.CENTER);preview.setPreferredSize(new Dimension(180,240));}
+    private void refresh(){if(genrePicker!=null){
+            String summary = String.join(", ", checks.values().stream().filter(JCheckBox::isSelected).map(JCheckBox::getText).toList());
+            selectedGenres.setText(summary.isEmpty() ? "Nessun genere selezionato." : summary);
+            genrePicker.setToolTipText(selectedGenres.getText());
+        }if(removeImage!=null) removeImage.setText(image==null?"Cambia colore":"Rimuovi");fileLabel.setText(file==null?"Nessun file":file.getFileName().toString());String n=name.getText().isBlank()?"Anteprima":name.getText();
+        preview.removeAll(); if(filmMode){
+            PosterIcon icon = new PosterIcon(new CatalogMedia(id,Path.of("preview"),n,null,image,null,Set.of(),color),180);
+            JLabel poster = new JLabel(icon) {
+                @Override protected void paintComponent(Graphics graphics) {
+                    super.paintComponent(graphics);
+                    Graphics2D g = (Graphics2D) graphics.create();
+                    g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                    g.setColor(UiTheme.HONEYDEW);
+                    UiGraphics.drawRoundedOutline(g, (getWidth() - icon.getIconWidth()) / 2,
+                            (getHeight() - icon.getIconHeight()) / 2, icon.getIconWidth(), icon.getIconHeight(),
+                            UiMetrics.CATALOG_CARD_CORNER_RADIUS, 1);
+                    g.dispose();
+                }
+            };
+            preview.add(poster,BorderLayout.CENTER);preview.setPreferredSize(new Dimension(180,240));}
         else {preview.add(new AvatarView(n.substring(0,1).toUpperCase(Locale.ROOT),UiTheme.colorFromHex(color,UiTheme.DUSK_BLUE),image,150));preview.setPreferredSize(new Dimension(150,150));
-            Map<UUID,Long> counts=new HashMap<>();for(var m:catalog.media())if(selected().contains(m.id()))for(UUID s:m.sectionIds())counts.merge(s,1L,Long::sum);
-            genres.setText("Generi: "+String.join(", ",catalog.sections().stream().filter(s->counts.containsKey(s.id())).sorted(Comparator.<CatalogSection>comparingLong(s->counts.get(s.id())).reversed().thenComparing(CatalogSection::name,java.text.Collator.getInstance(Locale.ITALIAN))).map(s->s.name()+" ("+counts.get(s.id())+")").toList()));}
+            Set<UUID> ids = selected();
+            var works = catalog.media().stream().filter(m -> ids.contains(m.id())).toList();
+            var counts = FilmCatalogController.genreCounts(works, catalog.sections());
+            genres.setText(counts.isEmpty() ? "Generi: nessun genere associato." : "Generi: " + String.join(", ", counts.stream()
+                    .map(g -> g.genre().name() + " (" + g.filmCount() + ")").toList()));}
         preview.revalidate();preview.repaint();}
     private String snapshot(){return name.getText()+"\u0000"+description.getText()+"\u0000"+file+"\u0000"+image+"\u0000"+selectedAuthor()+"\u0000"+new TreeSet<>(selected())+color;}
     private void cancel(){if(snapshot().equals(initial)||JOptionPane.showConfirmDialog(this,"Scartare le modifiche non salvate?","Conferma",JOptionPane.YES_NO_OPTION)==JOptionPane.YES_OPTION)back.run();}

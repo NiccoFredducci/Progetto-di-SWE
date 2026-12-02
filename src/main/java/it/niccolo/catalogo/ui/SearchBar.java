@@ -42,6 +42,7 @@ final class SearchBar extends JPanel {
         clear.setBackground(UiTheme.HONEYDEW);
         clear.setOutlineColor(Color.BLACK);
         clear.setOutlineOnlyWhenHighlighted(true);
+        clear.setHighlightOutlineColor(UiTheme.FIELD_FOCUS);
         clear.getAccessibleContext().setAccessibleName("Svuota ricerca");
         clear.setToolTipText("Svuota ricerca");
         clear.addActionListener(event -> field.setText(""));
@@ -74,7 +75,7 @@ final class SearchBar extends JPanel {
                 Math.min(getWidth(), getHeight()));
         g.setColor(getBackground());
         g.fillRoundRect(0, 0, getWidth() - 1, getHeight() - 1, diameter, diameter);
-        g.setColor(highlighted ? UiTheme.SPACE_INDIGO : UiTheme.DUSK_BLUE);
+        g.setColor(highlighted ? UiTheme.FIELD_FOCUS : UiTheme.FIELD_OUTLINE);
         UiGraphics.drawRoundedOutline(g, 0, 0, getWidth(), getHeight(),
                 UiMetrics.BUTTON_AND_SEARCH_CORNER_RADIUS, highlighted ? 3 : 1);
         g.dispose();

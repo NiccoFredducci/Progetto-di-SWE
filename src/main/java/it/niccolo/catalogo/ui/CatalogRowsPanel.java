@@ -166,6 +166,12 @@ final class CatalogRowsPanel extends JPanel {
             scroller.setPreferredSize(new Dimension(1, rowHeight));
             scroller.setMaximumSize(new Dimension(Integer.MAX_VALUE, rowHeight));
             group.add(scroller);
+        } else {
+            JLabel empty = new JLabel("Nessun film in questo genere.");
+            empty.setFont(UiTheme.font(13, Font.PLAIN));
+            empty.setForeground(UiTheme.HONEYDEW);
+            empty.setAlignmentX(Component.LEFT_ALIGNMENT);
+            group.add(empty);
         }
         return group;
     }
